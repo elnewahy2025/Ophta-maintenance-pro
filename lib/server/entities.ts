@@ -1,5 +1,6 @@
 import type {
   Calibration,
+  Client,
   ComplianceDoc,
   Contract,
   Device,
@@ -28,6 +29,12 @@ function columnFor<T>(config: EntityConfig<T>, key: string): string {
   const overrides = config.columns as Record<string, string> | undefined;
   return overrides?.[key] ?? camelToSnake(key);
 }
+
+const clients: EntityConfig<Client> = {
+  table: "clients",
+  orderBy: "name ASC",
+  fields: { id: "text", name: "text", contactName: "text", email: "text", phone: "text", address: "text", notes: "text" }
+};
 
 const sites: EntityConfig<Site> = {
   table: "sites",
@@ -71,7 +78,7 @@ const devices: EntityConfig<Device> = {
     category: "text", siteId: "text", department: "text", status: "text", criticality: "text",
     purchaseDate: "text", warrantyEnd: "text", amcEnd: "text", lastPm: "nullableText", nextPm: "text",
     usageHours: "number", purchaseValue: "number", vendorId: "text", contractId: "nullableText",
-    notes: "text", firmware: "text"
+    clientId: "nullableText", notes: "text", firmware: "text"
   }
 };
 
@@ -82,7 +89,8 @@ const workOrders: EntityConfig<WorkOrder> = {
     id: "text", title: "text", type: "text", deviceId: "text", priority: "text", status: "text",
     assigneeId: "text", createdAt: "text", dueAt: "text", completedAt: "nullableText",
     description: "text", checklist: "json", parts: "json", laborHours: "number", cost: "number",
-    downtimeHours: "number", slaHours: "number", signedBy: "nullableText", sourceTicketId: "nullableText"
+    downtimeHours: "number", slaHours: "number", signedBy: "nullableText", sourceTicketId: "nullableText",
+    clientId: "nullableText"
   },
   columns: { checklist: "checklist_json", parts: "parts_json" }
 };
@@ -121,7 +129,7 @@ const tickets: EntityConfig<Ticket> = {
   orderBy: "created_at DESC",
   fields: {
     id: "text", deviceId: "text", reportedBy: "text", createdAt: "text", issue: "text",
-    severity: "text", status: "text", workOrderId: "nullableText"
+    severity: "text", status: "text", workOrderId: "nullableText", clientId: "nullableText"
   }
 };
 
@@ -135,6 +143,7 @@ const compliance: EntityConfig<ComplianceDoc> = {
 };
 
 export const entityConfigs = {
+  clients,
   sites,
   vendors,
   contracts,

@@ -23,6 +23,7 @@ export type SessionRecord = {
   email: string;
   role: Role;
   teamMemberId: string | null;
+  clientId: string | null;
   active: boolean;
 };
 
@@ -101,7 +102,7 @@ export async function createSession(
 function sessionQuery(): string {
   return `SELECT s.token_hash AS tokenHash, s.csrf_token AS csrfToken,
                  s.expires_at AS expiresAt, s.last_seen_at AS lastSeenAt,
-                 u.id AS userId, u.name, u.email, u.role, u.team_member_id AS teamMemberId, u.active
+                 u.id AS userId, u.name, u.email, u.role, u.team_member_id AS teamMemberId, u.client_id AS clientId, u.active
           FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE s.token_hash = ?`;
 }
@@ -113,6 +114,7 @@ function toContext(record: SessionRecord): AuthContext {
     email: record.email,
     role: record.role,
     teamMemberId: record.teamMemberId,
+    clientId: record.clientId ?? null,
     initials: initials(record.name),
     csrfToken: record.csrfToken
   };

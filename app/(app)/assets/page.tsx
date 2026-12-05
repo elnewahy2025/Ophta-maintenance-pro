@@ -5,20 +5,20 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { statusTone } from "@/lib/selectors";
-import { cn, daysUntil, downloadCsv, dueLabel, fmtDate, money } from "@/lib/utils";
+import { cn, daysUntil, downloadCsv, dueLabel, fmtDate, money , downloadPdf } from "@/lib/utils";
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select, type Tone } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { DeviceModal } from "@/components/device-modal";
 import { QrCode } from "@/components/qr";
 
 const categoryIcon = (category: string): IconName => {
-  if (category.includes("OCT") || category.includes("Imaging")) return "scan";
-  if (category.includes("Laser")) return "zap";
-  if (category.includes("Slit")) return "eye";
-  if (category.includes("Refraction")) return "target";
-  if (category.includes("Surgical")) return "activity";
-  if (category.includes("Perimetry")) return "circleDot";
-  if (category.includes("Ultrasound")) return "wifi";
+  if (category.includes("Compressor") || category.includes("Pump")) return "activity";
+  if (category.includes("HVAC")) return "wifi";
+  if (category.includes("Electrical")) return "zap";
+  if (category.includes("Conveyor")) return "target";
+  if (category.includes("Robotics")) return "gitBranch";
+  if (category.includes("Instrumentation")) return "scan";
+  if (category.includes("Boiler")) return "circleDot";
   return "monitor";
 };
 
@@ -58,7 +58,7 @@ export default function AssetsPage() {
   const pmDue = scoped.filter((device) => daysUntil(device.nextPm) <= 14).length;
 
   const exportCsv = () => {
-    downloadCsv("irisops-assets.csv",
+    downloadCsv("optra-assets.csv",
       ["Tag", "Name", "Manufacturer", "Model", "Serial", "Category", "Site", "Department", "Status", "Criticality", "Next PM", "Warranty end", "Value"],
       filtered.map((device) => [device.tag, device.name, device.manufacturer, device.model, device.serial, device.category, sites.get(device.siteId)?.short ?? "", device.department, device.status, device.criticality, device.nextPm, device.warrantyEnd, device.purchaseValue])
     );
@@ -79,11 +79,12 @@ export default function AssetsPage() {
       <PageHeader
         eyebrow="Asset lifecycle"
         title="Asset Registry"
-        description="A complete digital record for every ophthalmic device — identity, location, warranty, service history, and compliance evidence."
+        description="A complete digital record for every asset — identity, location, warranty, service history, and compliance evidence."
         actions={
           <>
             <Button icon="qr" onClick={() => setScanOpen(true)}>Scan QR</Button>
-            <Button icon="download" onClick={exportCsv}>Export</Button>
+            <Button variant="secondary" onClick={async ()=>{ try{ await downloadPdf("devices","asset-register.pdf"); notify("PDF downloaded","success"); }catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}><Icon name="download" size={14}/> Export PDF</Button>
+          <Button icon="download" onClick={exportCsv}>Export CSV</Button>
             <Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Add asset</Button>
           </>
         }
@@ -216,11 +217,11 @@ export default function AssetsPage() {
         footer={<><Button onClick={() => setScanOpen(false)}>Cancel</Button><Button variant="primary" icon="qr" onClick={scan}>Locate asset</Button></>}>
         <div className="flex flex-col items-center gap-5">
           <div className="rounded-xl border border-dashed border-line bg-raised/50 p-4">
-            <QrCode value={state.devices[0]?.tag ?? "IRISOPS"} size={150} />
+            <QrCode value={state.devices[0]?.tag ?? "OPTRA"} size={150} />
           </div>
           <div className="w-full">
             <Field label="Asset tag or serial">
-              <Input value={scanValue} onChange={(event) => setScanValue(event.target.value)} placeholder="e.g. OCT-1001" onKeyDown={(event) => { if (event.key === "Enter") scan(); }} />
+              <Input value={scanValue} onChange={(event) => setScanValue(event.target.value)} placeholder="e.g. CMP-1001" onKeyDown={(event) => { if (event.key === "Enter") scan(); }} />
             </Field>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {state.devices.slice(0, 4).map((device) => (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { deviceMap, isOpen, memberMap, priorityTone, slaBreached, slaHoursLeft, statusTone } from "@/lib/selectors";
-import { cn, downloadCsv, dueLabel, fmtDate, money } from "@/lib/utils";
+import { cn, downloadCsv, dueLabel, fmtDate, money , downloadPdf } from "@/lib/utils";
 import type { WOStatus } from "@/lib/types";
 import { Badge, Button, Card, EmptyState, PageHeader, SearchInput, Select, Tabs } from "@/components/ui";
 import { Icon } from "@/components/icons";
@@ -69,7 +69,7 @@ export default function WorkOrdersPage() {
 
   const exportCsv = () => {
     downloadCsv(
-      "irisops-work-orders.csv",
+      "optra-work-orders.csv",
       ["ID", "Title", "Type", "Device", "Priority", "Status", "Assignee", "Created", "Due", "Labor hours", "Cost"],
       filtered.map((wo) => [wo.id, wo.title, wo.type, devices.get(wo.deviceId)?.name ?? "", wo.priority, wo.status, members.get(wo.assigneeId)?.name ?? "", wo.createdAt, wo.dueAt, wo.laborHours, wo.cost])
     );
@@ -88,10 +88,11 @@ export default function WorkOrdersPage() {
       <PageHeader
         eyebrow="Maintenance operations"
         title="Work Orders"
-        description="Every corrective, preventive, calibration, and installation job across the ophthalmic fleet — with SLA tracking and electronic sign-off."
+        description="Every corrective, preventive, calibration, and installation job across the equipment fleet — with SLA tracking and electronic sign-off."
         actions={
           <>
-            <Button icon="download" onClick={exportCsv}>Export</Button>
+            <Button variant="secondary" onClick={async ()=>{ try{ await downloadPdf("work-orders","work-orders.pdf"); notify("PDF downloaded","success"); }catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}><Icon name="download" size={14}/> PDF</Button>
+          <Button icon="download" onClick={exportCsv}>Export CSV</Button>
             <Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>New work order</Button>
           </>
         }

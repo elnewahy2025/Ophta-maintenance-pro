@@ -7,7 +7,7 @@ import { BarChart, Donut, LineChart, RingGauge, Sparkline } from "@/components/c
 import { Icon, type IconName } from "@/components/icons";
 import { useStore } from "@/lib/store";
 import { deviceMap, isOpen, isOverduePm, metrics, memberMap, monthlyMaintenance, priorityTone, slaHoursLeft, statusTone } from "@/lib/selectors";
-import { cn, dueLabel, money, relativeTime } from "@/lib/utils";
+import { cn, dueLabel, money, relativeTime, downloadPdf } from "@/lib/utils";
 
 type KpiCard = {
   key: string;
@@ -148,7 +148,7 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button icon="download" onClick={() => window.print()} className="no-print">Export snapshot</Button>
+          <Button icon="download" onClick={async () => { try { await downloadPdf("analytics", "dashboard-snapshot.pdf"); } catch {} }} className="no-print">Export PDF</Button>
           <Link href="/work-orders">
             <Button variant="primary" icon="plus">New work order</Button>
           </Link>
@@ -161,7 +161,7 @@ export default function DashboardPage() {
             <Icon name="alert" size={18} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[12.5px] font-semibold text-ink">Clinical attention required</div>
+            <div className="text-[12.5px] font-semibold text-ink">Service attention required</div>
             <div className="text-[11.5px] text-muted">
               {kpi.slaBreaches.length > 0 && <span>{kpi.slaBreaches.length} work order{kpi.slaBreaches.length > 1 ? "s" : ""} past SLA. </span>}
               {kpi.overdueCount > 0 && <span>{kpi.overdueCount} PM schedule{kpi.overdueCount > 1 ? "s" : ""} overdue. </span>}
@@ -243,7 +243,7 @@ export default function DashboardPage() {
           </div>
           <div className="mx-5 mb-5 grid grid-cols-2 gap-2 border-t border-line pt-4">
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Clinical uptime</div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Equipment uptime</div>
               <div className="mt-1 flex items-center gap-2 text-[19px] font-semibold tracking-[-0.02em] text-ink">
                 {kpi.uptime.toFixed(1)}% <RingGauge value={kpi.uptime} size={34} color="#12805C" />
               </div>
@@ -260,7 +260,7 @@ export default function DashboardPage() {
         <Card className="xl:col-span-2">
           <CardHeader
             title="Priority queue"
-            subtitle="Live work orders ranked by clinical risk and SLA"
+            subtitle="Live work orders ranked by service risk and SLA"
             action={<Link href="/work-orders" className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-brand hover:underline">All work orders <Icon name="arrowRight" size={13} /></Link>}
           />
           <div className="overflow-x-auto">

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { deviceMap, isOpen } from "@/lib/selectors";
 import type { TeamMember } from "@/lib/types";
-import { cn, daysUntil, dueLabel, fmtDate } from "@/lib/utils";
+import { cn, daysUntil, dueLabel, fmtDate, downloadPdf, downloadCsv } from "@/lib/utils";
 import { Avatar, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, Input, Modal, PageHeader, Progress, SearchInput, Select, Tabs } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { HBar } from "@/components/charts";
@@ -13,7 +13,7 @@ import { HBar } from "@/components/charts";
 function AddMemberModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { addTeamMember, notify, canWrite } = useStore();
   const [name, setName] = useState("");
-  const [role, setRole] = useState("Biomedical Technician");
+  const [role, setRole] = useState("Maintenance Technician");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [specialties, setSpecialties] = useState("");
@@ -27,7 +27,7 @@ function AddMemberModal({ open, onClose }: { open: boolean; onClose: () => void 
     addTeamMember({
       name: name.trim(),
       initials,
-      role: role.trim() || "Biomedical Technician",
+      role: role.trim() || "Maintenance Technician",
       email: email.trim(),
       phone: phone.trim(),
       specialties: specialties.split(",").map((item) => item.trim()).filter(Boolean),
@@ -37,7 +37,7 @@ function AddMemberModal({ open, onClose }: { open: boolean; onClose: () => void 
       status
     });
     onClose();
-    setName(""); setRole("Biomedical Technician"); setEmail(""); setPhone(""); setSpecialties("");
+    setName(""); setRole("Maintenance Technician"); setEmail(""); setPhone(""); setSpecialties("");
   };
 
   return (
@@ -49,9 +49,9 @@ function AddMemberModal({ open, onClose }: { open: boolean; onClose: () => void 
         <Field label="Availability">
           <Select value={status} onChange={(event) => setStatus(event.target.value as TeamMember["status"])}>{["Available", "On Job", "Off Duty"].map((item) => <option key={item}>{item}</option>)}</Select>
         </Field>
-        <Field label="Email"><Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@meridianeye.example" /></Field>
+        <Field label="Email"><Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@optra.example" /></Field>
         <Field label="Phone"><Input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+1 (555) 010-0000" /></Field>
-        <Field label="Specialties (comma separated)" className="sm:col-span-2"><Input value={specialties} onChange={(event) => setSpecialties(event.target.value)} placeholder="OCT, Refraction, Electrical safety" /></Field>
+        <Field label="Specialties (comma separated)" className="sm:col-span-2"><Input value={specialties} onChange={(event) => setSpecialties(event.target.value)} placeholder="Compressors, Pumps, Electrical safety" /></Field>
       </form>
     </Modal>
   );
@@ -114,10 +114,15 @@ export default function TeamPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="People & capability"
         title="Team & Skills"
-        description="Bench strength, technician utilization, certifications, and specialty coverage across every site and modality."
-        actions={<><Button icon="mail" onClick={() => notify("Team roster summary sent to leadership", "info")}>Share roster</Button><Button variant="primary" icon="userPlus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Add member</Button></>}
+        description="Bench strength, technician utilization, certifications, and specialties at a glance."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button icon="download" onClick={async()=>{try{await downloadPdf("team","team-report.pdf");}catch(e:any){notify(e?.message||"Could not generate PDF","error");}}}>Export PDF</Button>
+            <Button icon="download" onClick={() => { downloadCsv("optra-team-roster.csv", ["Name","Role","Status","Email","Phone","Active jobs","Utilization","Specialties"], filtered.map((m) => [m.name, m.role, m.status, m.email, m.phone, m.activeJobs, m.utilization, m.specialties.join("; ")])); notify("Team roster exported", "info"); }}>Export CSV</Button>
+            <Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Add member</Button>
+          </div>
+        }
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -403,7 +408,7 @@ export default function TeamPage() {
               </div>
             ))}
           </div>
-          <div className="border-t border-line px-5 py-3 text-[10px] text-muted">Rotation resets every Monday at 07:00. Escalate to the biomedical manager after 30 minutes without acknowledgement.</div>
+          <div className="border-t border-line px-5 py-3 text-[10px] text-muted">Rotation resets every Monday at 07:00. Escalate to the maintenance manager after 30 minutes without acknowledgement.</div>
         </Card>
       </div>
 

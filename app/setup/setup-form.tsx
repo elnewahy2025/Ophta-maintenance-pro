@@ -54,15 +54,15 @@ export function SetupForm() {
           <div className="flex items-center gap-2.5">
             <LogoMark size={36} />
             <div>
-              <div className="text-[18px] font-semibold tracking-[-0.02em] text-white">IrisOps</div>
-              <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[#6E7F98]">Ophthalmic device management</div>
+              <div className="text-[18px] font-semibold tracking-[-0.02em] text-white">Optra Maintenance</div>
+              <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[#6E7F98]">Equipment device management</div>
             </div>
           </div>
           <h1 className="mt-16 max-w-lg text-[38px] font-semibold leading-[1.08] tracking-[-0.04em] text-white xl:text-[44px]">
             Commission your workspace. <span className="text-[#5FE3E3]">Start audit-ready.</span>
           </h1>
           <p className="mt-5 max-w-md text-[14px] leading-relaxed text-[#9EACC0]">
-            Create the first administrator account. IrisOps stores every device, service event, and signature in an auditable server-side database.
+            Create the first administrator account. Optra Maintenance stores every device, service event, and signature in an auditable server-side database.
           </p>
           <div className="mt-10 max-w-md space-y-3">
             {[
@@ -89,26 +89,26 @@ export function SetupForm() {
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <LogoMark size={34} />
             <div>
-              <div className="text-[17px] font-semibold tracking-[-0.02em] text-ink">IrisOps</div>
-              <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">Ophthalmic CMMS</div>
+              <div className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Optra Maintenance</div>
+              <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">Equipment CMMS</div>
             </div>
           </div>
 
           <div className="mb-7">
             <div className="text-[11px] font-bold uppercase tracking-[0.13em] text-brand">Workspace setup</div>
             <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.03em] text-ink">Create your administrator</h2>
-            <p className="mt-1.5 text-[13px] text-muted">You can invite the rest of the clinical engineering team later.</p>
+            <p className="mt-1.5 text-[13px] text-muted">You can invite the rest of the siteal engineering team later.</p>
           </div>
 
           <form onSubmit={submit} className="space-y-4">
             <Field label="Organization name" required>
-              <Input value={organization} onChange={(event) => setOrganization(event.target.value)} placeholder="e.g. Meridian Eye Institute" required autoFocus />
+              <Input value={organization} onChange={(event) => setOrganization(event.target.value)} placeholder="e.g. Optra Maintenance Services" required autoFocus />
             </Field>
             <Field label="Your full name" required>
               <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Layla Haddad" autoComplete="name" required />
             </Field>
             <Field label="Work email" required>
-              <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@clinic.com" autoComplete="username" required />
+              <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@site.com" autoComplete="username" required />
             </Field>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Password" hint="At least 12 characters, including a letter and a number." required>
@@ -122,7 +122,7 @@ export function SetupForm() {
             <label className="flex items-start gap-2.5 rounded-lg border border-line bg-surface px-3.5 py-3">
               <input type="checkbox" checked={seed} onChange={(event) => setSeed(event.target.checked)} className="mt-0.5 h-3.5 w-3.5 rounded border-line accent-[#0E7C86]" />
               <span>
-                <span className="block text-[11.5px] font-semibold text-ink">Load the sample ophthalmic dataset</span>
+                <span className="block text-[11.5px] font-semibold text-ink">Load the sample equipment dataset</span>
                 <span className="mt-0.5 block text-[10.5px] leading-relaxed text-muted">18 devices, work orders, PM schedules, inventory, vendors, and compliance records. Recommended for a first evaluation.</span>
               </span>
             </label>
@@ -140,7 +140,7 @@ export function SetupForm() {
           </form>
 
           <div className="mt-8 flex items-center justify-between text-[10.5px] text-muted">
-            <span>© 2026 IrisOps</span>
+            <span>© 2026 Optra Maintenance</span>
             <span>Self-hosted · SQLite</span>
           </div>
         </div>

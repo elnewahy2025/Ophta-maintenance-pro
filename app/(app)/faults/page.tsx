@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { deviceMap, siteMap } from "@/lib/selectors";
 import type { Ticket } from "@/lib/types";
-import { cn, downloadCsv, fmtDateTime, relativeTime } from "@/lib/utils";
+import { cn, downloadCsv, fmtDateTime, relativeTime , downloadPdf } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select, Tabs, Textarea } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { Donut } from "@/components/charts";
@@ -36,7 +36,7 @@ function IntakeModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     if (!issue.trim() || !deviceId) return notify("Select a device and describe the issue", "warning");
     const id = await addTicket({
       deviceId,
-      reportedBy: reportedBy.trim() || "Clinical staff",
+      reportedBy: reportedBy.trim() || "Service staff",
       createdAt: new Date().toISOString(),
       issue: issue.trim(),
       severity,
@@ -49,7 +49,7 @@ function IntakeModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Report a fault" subtitle="Clinical fault intake with severity triage and one-click dispatch." size="lg"
+    <Modal open={open} onClose={onClose} title="Report a fault" subtitle="Fault intake with severity triage and one-click dispatch." size="lg"
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon="send" onClick={submit}>Submit fault</Button></>}>
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Device" required className="sm:col-span-2">
@@ -57,12 +57,12 @@ function IntakeModal({ open, onClose }: { open: boolean; onClose: () => void }) 
             {state.devices.filter((device) => device.status !== "Retired").map((device) => <option key={device.id} value={device.id}>{device.tag} · {device.name} · {device.department}</option>)}
           </Select>
         </Field>
-        <Field label="Reported by"><Input value={reportedBy} onChange={(event) => setReportedBy(event.target.value)} placeholder="Name / role of clinical reporter" /></Field>
+        <Field label="Reported by"><Input value={reportedBy} onChange={(event) => setReportedBy(event.target.value)} placeholder="Name / role of reporter" /></Field>
         <Field label="Severity">
           <Select value={severity} onChange={(event) => setSeverity(event.target.value as Ticket["severity"])}>{SEVERITIES.map((item) => <option key={item}>{item}</option>)}</Select>
         </Field>
         <Field label="What happened?" required className="sm:col-span-2">
-          <Textarea value={issue} onChange={(event) => setIssue(event.target.value)} placeholder="Describe the symptom, when it started, and any patient impact…" className="min-h-[110px]" />
+          <Textarea value={issue} onChange={(event) => setIssue(event.target.value)} placeholder="Describe the symptom, when it started, and any production impact…" className="min-h-[110px]" />
         </Field>
         <label className="flex items-start gap-3 rounded-xl border border-line bg-raised/40 p-3 sm:col-span-2">
           <input type="checkbox" checked={dispatch} onChange={(event) => setDispatch(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line text-brand focus:ring-brand/20" />
@@ -112,7 +112,7 @@ export default function FaultsPage() {
   }, [scoped, query, severity, status, devices]);
 
   const exportCsv = () => {
-    downloadCsv("irisops-fault-reports.csv",
+    downloadCsv("optra-fault-reports.csv",
       ["Ticket", "Device", "Tag", "Site", "Reported by", "Created", "Issue", "Severity", "Status", "Work order"],
       filtered.map((ticket) => {
         const device = devices.get(ticket.deviceId);
@@ -145,7 +145,7 @@ export default function FaultsPage() {
   const sourceCounts = useMemo(() => {
     const map = new Map<string, number>();
     scoped.forEach((ticket) => {
-      const key = ticket.reportedBy.split("—")[0].trim() || "Clinical staff";
+      const key = ticket.reportedBy.split("—")[0].trim() || "Service staff";
       map.set(key, (map.get(key) ?? 0) + 1);
     });
     return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -154,16 +154,16 @@ export default function FaultsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Clinical intake"
+        eyebrow="Service intake"
         title="Fault Reports"
-        description="A single intake channel for clinical equipment faults — from bedside report to triage, dispatch, and verified closure."
-        actions={<><Button icon="download" onClick={exportCsv}>Export</Button><Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Report fault</Button></>}
+        description="A single intake channel for equipment faults — from bedside report to triage, dispatch, and verified closure."
+        actions={<><Button variant="secondary" onClick={async ()=>{ try{ await downloadPdf("tickets","fault-reports.pdf"); notify("PDF downloaded","success"); }catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}><Icon name="download" size={14}/> PDF</Button><Button icon="download" onClick={exportCsv}>Export CSV</Button><Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Report fault</Button></>}
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "Open reports", value: open.length, hint: `${scoped.filter((ticket) => ticket.status === "New").length} awaiting triage`, icon: "inbox" as IconName, cls: "bg-blue-50 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300" },
-          { label: "Critical / high", value: scoped.filter((ticket) => (ticket.severity === "Critical" || ticket.severity === "High") && ticket.status !== "Closed").length, hint: "patient-impact risk", icon: "alert" as IconName, cls: "bg-rose-50 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300" },
+          { label: "Critical / high", value: scoped.filter((ticket) => (ticket.severity === "Critical" || ticket.severity === "High") && ticket.status !== "Closed").length, hint: "operational-impact risk", icon: "alert" as IconName, cls: "bg-rose-50 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300" },
           { label: "Converted to jobs", value: converted.length, hint: "linked work orders", icon: "wrench" as IconName, cls: "bg-teal-50 text-teal-600 dark:bg-teal-400/10 dark:text-teal-300" },
           { label: "Closed reports", value: closed.length, hint: "resolved and verified", icon: "checkCircle" as IconName, cls: "bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300" }
         ].map((item) => (
@@ -266,7 +266,7 @@ export default function FaultsPage() {
                   })}
                 </tbody>
               </table>
-              {filtered.length === 0 && <EmptyState icon="alert" title="No fault reports match" description="Clear the filters or report a new clinical fault." action={<Button variant="primary" icon="plus" onClick={() => setModalOpen(true)}>Report fault</Button>} />}
+              {filtered.length === 0 && <EmptyState icon="alert" title="No fault reports match" description="Clear the filters or report a new fault." action={<Button variant="primary" icon="plus" onClick={() => setModalOpen(true)}>Report fault</Button>} />}
             </div>
           </div>
         )}
@@ -322,7 +322,7 @@ export default function FaultsPage() {
               </div>
             </Card>
             <Card className="shadow-none">
-              <CardHeader title="Faults by reporter group" subtitle="Clinical intake sources" />
+              <CardHeader title="Faults by reporter group" subtitle="Service intake sources" />
               <div className="space-y-3 px-5 py-4">
                 {sourceCounts.map(([label, count]) => (
                   <div key={label}>
@@ -372,13 +372,13 @@ export default function FaultsPage() {
                 </div>
               );
             })}
-            {open.length === 0 && <div className="px-5 py-10 text-center text-[12px] text-muted">No open fault reports. The clinical fleet is clear.</div>}
+            {open.length === 0 && <div className="px-5 py-10 text-center text-[12px] text-muted">No open fault reports. The equipment fleet is clear.</div>}
           </div>
         </Card>
         <Card>
-          <CardHeader title="Intake guidance" subtitle="For clinical staff" />
+          <CardHeader title="Intake guidance" subtitle="For service staff" />
           <div className="space-y-3 px-5 py-4 text-[11px] leading-relaxed text-muted">
-            <div className="flex gap-2"><Icon name="alert" size={14} className="mt-0.5 shrink-0 text-rose-500" /><span><strong className="text-ink">Critical</strong> — patient safety risk, case cancellation, or surgical system lockout. Dispatch immediately.</span></div>
+            <div className="flex gap-2"><Icon name="alert" size={14} className="mt-0.5 shrink-0 text-rose-500" /><span><strong className="text-ink">Critical</strong> — safety risk, line stoppage, or critical equipment lockout. Dispatch immediately.</span></div>
             <div className="flex gap-2"><Icon name="clock" size={14} className="mt-0.5 shrink-0 text-amber-500" /><span><strong className="text-ink">High</strong> — reduced diagnostic quality or intermittent failure. Same-day response.</span></div>
             <div className="flex gap-2"><Icon name="info" size={14} className="mt-0.5 shrink-0 text-blue-500" /><span><strong className="text-ink">Medium / Low</strong> — cosmetic, workflow, or scheduled maintenance items. Triage within one business day.</span></div>
             <div className="rounded-lg border border-line bg-raised/40 p-2.5 text-[10px]">All reports are timestamped and linked to the device history file for traceability.</div>
@@ -454,7 +454,7 @@ export default function FaultsPage() {
               <div className="space-y-0">
                 {[
                   { label: "Fault reported", at: selected.createdAt, done: true },
-                  { label: "Biomedical triage", at: selected.status !== "New" ? selected.createdAt : null, done: selected.status !== "New" },
+                  { label: "Service triage", at: selected.status !== "New" ? selected.createdAt : null, done: selected.status !== "New" },
                   { label: "Work order dispatched", at: selected.workOrderId ? selected.createdAt : null, done: !!selected.workOrderId },
                   { label: "Verified closure", at: selected.status === "Closed" ? selected.createdAt : null, done: selected.status === "Closed" }
                 ].map((step, index) => (

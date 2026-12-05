@@ -5,21 +5,21 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { deviceMap, siteMap } from "@/lib/selectors";
 import type { Calibration } from "@/lib/types";
-import { cn, dateOnly, daysUntil, downloadCsv, dueLabel, fmtDate, today } from "@/lib/utils";
+import { cn, dateOnly, daysUntil, downloadCsv, dueLabel, fmtDate, today , downloadPdf } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select, Tabs, Textarea } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 
 const STANDARDS = [
-  "Reference manometer 0–50 mmHg",
-  "ZEISS calibration eye model",
-  "Alcon fluence test target",
-  "Lumenis energy meter",
-  "Model eye — axial length 23.50 mm",
-  "Octopus normal calibration",
-  "Topcon resolution target",
-  "Konan calibration set",
-  "Medmont calibration sphere",
-  "J&J alignment target",
+  "Reference pressure gauge 0–16 bar",
+  "Reference calibration standard",
+  "Combustion analyzer reference gas",
+  "Vibration shaker reference",
+  "Reference gauge — 23.50 mm",
+  "Torque transducer calibration",
+  "Flow meter reference 0–50 L/h",
+  "Temperature reference probe",
+  "Power quality analyzer reference",
+  "Load test weight set",
   "Illumination lux meter"
 ];
 
@@ -118,7 +118,7 @@ export default function CalibrationPage() {
   }, [records, query, result, tab, devices]);
 
   const exportCsv = () => {
-    downloadCsv("irisops-calibration.csv",
+    downloadCsv("optra-calibration.csv",
       ["Certificate", "Device", "Tag", "Site", "Standard", "Performed by", "Date", "Next due", "Result", "Notes"],
       filtered.map((cal) => {
         const device = devices.get(cal.deviceId);
@@ -139,8 +139,8 @@ export default function CalibrationPage() {
       <PageHeader
         eyebrow="Metrology & traceability"
         title="Calibration"
-        description="NIST-traceable calibration evidence, certificate expiry forecasting, and as-found / as-left records for every diagnostic and surgical system."
-        actions={<><Button icon="download" onClick={exportCsv}>Export register</Button><Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Log calibration</Button></>}
+        description="NIST-traceable calibration evidence, certificate expiry forecasting, and as-found / as-left records for every production and facility system."
+        actions={<><Button variant="secondary" onClick={async ()=>{ try{ await downloadPdf("calibration","calibration-report.pdf"); notify("PDF downloaded","success"); }catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}><Icon name="download" size={14}/> PDF</Button><Button icon="download" onClick={exportCsv}>Export CSV</Button><Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Log calibration</Button></>}
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">

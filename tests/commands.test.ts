@@ -15,6 +15,7 @@ function context(role: AuthContext["user"]["role"]): AuthContext {
       email: `${role.toLowerCase()}@example.test`,
       role,
       teamMemberId: null,
+    clientId: null,
       initials: "TT",
       csrfToken: "test-csrf"
     },

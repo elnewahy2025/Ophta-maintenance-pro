@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import type { AuditEvent } from "@/lib/types";
-import { cn, downloadCsv, fmtDate, relativeTime } from "@/lib/utils";
+import { cn, downloadCsv, fmtDate, relativeTime , downloadPdf } from "@/lib/utils";
 import { Avatar, Badge, Button, Card, CardHeader, Drawer, EmptyState, PageHeader, SearchInput, Select, Tabs } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { BarChart, Donut } from "@/components/charts";
@@ -121,7 +121,7 @@ export default function AuditPage() {
   };
 
   const exportCsv = () => {
-    downloadCsv("irisops-audit-trail.csv",
+    downloadCsv("optra-audit-trail.csv",
       ["Event", "Timestamp", "Actor", "Action", "Target", "Detail", "Type"],
       filtered.map((event) => [event.id, event.at, event.actor, event.action, event.target, event.detail, event.type])
     );
@@ -160,7 +160,7 @@ export default function AuditPage() {
         eyebrow="Governance"
         title="Audit Trail"
         description="An append-only record of every change across assets, work orders, contracts, and access — timestamped, attributed, and surveyor-ready."
-        actions={<><Button icon="download" onClick={exportCsv}>Export trail</Button><Button variant="primary" icon="shieldCheck" onClick={verify}>{verification?.valid ? `Verified · ${verification.checked}` : "Verify integrity"}</Button></>}
+        actions={<><Button variant="secondary" onClick={async ()=>{ try{ await downloadPdf("audit","audit-log.pdf"); notify("PDF downloaded","success"); }catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}><Icon name="download" size={14}/> PDF</Button><Button icon="download" onClick={exportCsv}>Export CSV</Button><Button variant="primary" icon="shieldCheck" onClick={verify}>{verification?.valid ? `Verified · ${verification.checked}` : "Verify integrity"}</Button></>}
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -416,7 +416,7 @@ export default function AuditPage() {
                 <p className="mt-2 text-[11px] leading-relaxed text-muted">
                   The audit trail is the authoritative record for equipment history review. Export the register before an accreditation visit and retain the manifest with the evidence pack.
                 </p>
-                <Button icon="download" onClick={exportCsv} className="mt-3 w-full">Export signed register</Button>
+                <div className="mt-3 grid gap-2"><Button icon="download" onClick={async ()=>{ try{ await downloadPdf("audit","audit-log.pdf"); notify("PDF downloaded","success"); }catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }} className="w-full">Download PDF register</Button><Button variant="secondary" icon="download" onClick={exportCsv} className="w-full">Export CSV</Button></div>
               </Card>
 
               {canAdmin && (
@@ -434,7 +434,7 @@ export default function AuditPage() {
       <Drawer open={!!selected} onClose={() => setSelected(null)} title={selected?.action ?? "Audit event"} subtitle={selected ? `${selected.id} · ${selected.type}` : undefined}
         footer={selected && (
           <div className="flex items-center justify-between gap-2">
-            <Button icon="download" onClick={() => notify(`Event ${selected.id} exported`, "info")}>Export event</Button>
+            <Button icon="download" onClick={async () => { if (!selected) return; try { await downloadPdf("audit-event", `audit-${selected.id}.pdf`, { id: selected.id }); notify("Audit event downloaded", "success"); } catch (e: any) { notify(e?.message || "Could not generate PDF", "error"); } }}>Export event</Button>
             {eventLink(selected) ? <Link href={eventLink(selected) as string}><Button variant="primary" icon="arrowRight">Open {selected.target}</Button></Link> : <Button variant="primary" disabled>No linked record</Button>}
           </div>
         )}>
@@ -473,7 +473,7 @@ export default function AuditPage() {
               <div className="space-y-2 rounded-xl border border-line p-3 text-[10.5px] leading-relaxed text-muted">
                 <div className="flex justify-between gap-3"><span>Organization</span><span className="text-right font-medium text-ink">{state.settings.organization}</span></div>
                 <div className="flex justify-between gap-3"><span>Environment</span><span className="text-right font-medium text-ink">Production · demo dataset</span></div>
-                <div className="flex justify-between gap-3"><span>Source</span><span className="text-right font-medium text-ink">IrisOps web client</span></div>
+                <div className="flex justify-between gap-3"><span>Source</span><span className="text-right font-medium text-ink">Optra Maintenance web client</span></div>
                 <div className="flex justify-between gap-3"><span>Integrity</span><span className={cn("text-right font-semibold", verification?.valid ? "text-emerald-600" : "text-muted")}>{verification?.valid ? "Chain verified" : "Not yet verified"}</span></div>
               </div>
             </div>

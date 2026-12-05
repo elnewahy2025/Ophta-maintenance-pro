@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { deviceMap, downtimeByDevice, isOpen, metrics, monthlyMaintenance, monthlySpendComposition, slaBreached } from "@/lib/selectors";
-import { cn, downloadCsv, fmtDate, money, pct } from "@/lib/utils";
+import { cn, downloadCsv, fmtDate, money, pct, downloadPdf } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, EmptyState, PageHeader, Progress, Select, Tabs } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { BarChart, Donut, HBar, LineChart, RingGauge } from "@/components/charts";
@@ -125,7 +125,7 @@ export default function ReportsPage() {
   }).sort((a, b) => b.done - a.done), [state.team, scoped.workOrders]);
 
   const exportCsv = () => {
-    downloadCsv("irisops-analytics-report.csv",
+    downloadCsv("optra-analytics-report.csv",
       ["Asset", "Tag", "Site", "Category", "Work orders", "Open", "Corrective", "Downtime hours", "Cost", "Status"],
       assetRows.map((row) => [
         row.device.name,
@@ -155,13 +155,13 @@ export default function ReportsPage() {
               {PERIODS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
             </Select>
             <Button icon="download" onClick={exportCsv}>Export CSV</Button>
-            <Button variant="primary" icon="fileText" onClick={() => window.print()}>Print report</Button>
+            <Button variant="primary" icon="fileText" onClick={async () => { try { await downloadPdf("analytics", "analytics-summary.pdf"); } catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}>Download PDF</Button>
           </>
         }
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="Uptime" value={pct(m.uptime, 1)} hint="clinical availability" icon="activity" cls="bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300" />
+        <Kpi label="Uptime" value={pct(m.uptime, 1)} hint="equipment availability" icon="activity" cls="bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300" />
         <Kpi label="PM compliance" value={pct(pmScore, 0)} hint={`${m.overdueCount} overdue schedules`} icon="calendar" cls={pmScore >= 90 ? "bg-teal-50 text-teal-600 dark:bg-teal-400/10 dark:text-teal-300" : "bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300"} />
         <Kpi label="MTTR" value={`${m.mttr.toFixed(1)}h`} hint="mean time to repair" icon="clock" cls="bg-blue-50 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300" />
         <Kpi label="MTBF" value={`${Math.round(m.mtbf)}h`} hint="mean time between failures" icon="refresh" cls="bg-violet-50 text-violet-600 dark:bg-violet-400/10 dark:text-violet-300" />
@@ -213,7 +213,7 @@ export default function ReportsPage() {
                 <div className="mb-3 flex items-center justify-between">
                   <div>
                     <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted">Reliability score</div>
-                    <div className="mt-1 text-[13px] font-semibold text-ink">Clinical availability</div>
+                    <div className="mt-1 text-[13px] font-semibold text-ink">Equipment availability</div>
                   </div>
                   <RingGauge value={m.uptime} size={80} color={m.uptime >= 95 ? "#12805C" : "#C77D0A"} />
                 </div>
@@ -247,7 +247,7 @@ export default function ReportsPage() {
 
             <div className="xl:col-span-3">
               <Card className="shadow-none">
-                <CardHeader title="Top downtime contributors" subtitle="Hours of clinical downtime by asset" action={<Link href="/assets" className="text-[11.5px] font-semibold text-brand hover:underline">Asset registry</Link>} />
+                <CardHeader title="Top downtime contributors" subtitle="Hours of equipment downtime by asset" action={<Link href="/assets" className="text-[11.5px] font-semibold text-brand hover:underline">Asset registry</Link>} />
                 <div className="grid grid-cols-1 gap-4 px-5 py-4 md:grid-cols-2">
                   {downtimeRows.slice(0, 6).map((row) => (
                     <HBar key={row.id} label={row.name} value={row.hours} max={Math.max(1, ...downtimeRows.map((item) => item.hours))} color="#D93A4A" suffix="h" />
@@ -442,14 +442,14 @@ export default function ReportsPage() {
           <CardHeader title="Report library" subtitle="Prebuilt exports for leadership and surveyors" action={<Badge tone="info">{PERIODS.find((item) => item.id === period)?.label}</Badge>} />
           <div className="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2">
             {[
-              { title: "PM compliance report", detail: "Schedules, completion and overdue exposure", icon: "calendar" as IconName },
-              { title: "Work order register", detail: "All corrective and preventive jobs", icon: "wrench" as IconName },
-              { title: "Asset lifecycle report", detail: "Age, warranty, downtime and cost", icon: "monitor" as IconName },
-              { title: "Calibration evidence", detail: "Certificates, standards and expiry", icon: "target" as IconName },
-              { title: "Vendor performance", detail: "Response, SLA and contract value", icon: "truck" as IconName },
-              { title: "Audit trail extract", detail: "Signed change history for surveyors", icon: "history" as IconName }
+              { title: "PM compliance report", detail: "Schedules, completion and overdue exposure", icon: "calendar" as IconName, report: "pm", file: "pm-compliance.pdf" },
+              { title: "Work order register", detail: "All corrective and preventive jobs", icon: "wrench" as IconName, report: "work-orders", file: "work-order-register.pdf" },
+              { title: "Asset lifecycle report", detail: "Age, warranty, downtime and cost", icon: "monitor" as IconName, report: "devices", file: "asset-lifecycle.pdf" },
+              { title: "Calibration evidence", detail: "Certificates, standards and expiry", icon: "target" as IconName, report: "calibration", file: "calibration-evidence.pdf" },
+              { title: "Vendor performance", detail: "Response, SLA and contract value", icon: "truck" as IconName, report: "vendors", file: "vendor-performance.pdf" },
+              { title: "Audit trail extract", detail: "Signed change history for surveyors", icon: "history" as IconName, report: "audit", file: "audit-trail.pdf" }
             ].map((report) => (
-              <button key={report.title} onClick={() => notify(`${report.title} generated`, "success")} className="flex items-start gap-2.5 rounded-lg border border-line p-3 text-left transition hover:border-brand/30 hover:bg-raised/50">
+              <button key={report.title} onClick={async () => { try { await downloadPdf(report.report, report.file); notify(`${report.title} downloaded`, "success"); } catch (e: any) { notify(e?.message || "Could not generate PDF", "error"); } }} className="flex items-start gap-2.5 rounded-lg border border-line p-3 text-left transition hover:border-brand/30 hover:bg-raised/50">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-raised text-muted"><Icon name={report.icon} size={15} /></span>
                 <span className="min-w-0">
                   <span className="block text-[11.5px] font-semibold text-ink">{report.title}</span>
@@ -462,7 +462,7 @@ export default function ReportsPage() {
         <Card>
           <CardHeader title="Scope & assumptions" subtitle="How these metrics are calculated" />
           <div className="space-y-3 px-5 py-4 text-[11px] leading-relaxed text-muted">
-            <div className="flex gap-2"><Icon name="info" size={14} className="mt-0.5 shrink-0 text-brand" /><span><strong className="text-ink">Uptime</strong> is derived from recorded downtime against a 30-day, 8-hour clinical capacity per commissioned asset.</span></div>
+            <div className="flex gap-2"><Icon name="info" size={14} className="mt-0.5 shrink-0 text-brand" /><span><strong className="text-ink">Uptime</strong> is derived from recorded downtime against a 30-day, 8-hour operating capacity per commissioned asset.</span></div>
             <div className="flex gap-2"><Icon name="info" size={14} className="mt-0.5 shrink-0 text-brand" /><span><strong className="text-ink">MTTR</strong> uses the elapsed time between work order creation and completion. <strong className="text-ink">MTBF</strong> divides total usage hours by corrective events.</span></div>
             <div className="flex gap-2"><Icon name="info" size={14} className="mt-0.5 shrink-0 text-brand" /><span><strong className="text-ink">SLA adherence</strong> counts open work orders whose response target has not yet elapsed. Completed orders are excluded from breach counts.</span></div>
             <div className="flex gap-2"><Icon name="info" size={14} className="mt-0.5 shrink-0 text-brand" /><span>All figures respect the site filter in the workspace header. Export any view to CSV for offline analysis.</span></div>

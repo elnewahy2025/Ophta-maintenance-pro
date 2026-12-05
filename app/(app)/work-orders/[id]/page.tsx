@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { deviceMap, memberMap, partMap, priorityTone, slaHoursLeft, statusTone } from "@/lib/selectors";
-import { cn, dueLabel, fmtDate, fmtDateTime, money, relativeTime } from "@/lib/utils";
+import { cn, dueLabel, downloadPdf, fmtDate, fmtDateTime, money, relativeTime } from "@/lib/utils";
 import type { WOPriority, WOStatus } from "@/lib/types";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, Progress, Select, Tabs, Textarea } from "@/components/ui";
 import { Icon } from "@/components/icons";
@@ -138,7 +138,7 @@ export default function WorkOrderDetailPage() {
           <p className="mt-1.5 text-[12px] text-muted">{wo.id} · Created {fmtDateTime(wo.createdAt)} by {audit[audit.length - 1]?.actor ?? "System"} · {device?.tag}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button icon="download" onClick={() => window.print()}>Print</Button>
+          <Button icon="download" onClick={async () => { try { await downloadPdf("work-order", `${wo.id}-service-report.pdf`, { id: wo.id }); notify("Service report downloaded", "success"); } catch (e: any) { notify(e?.message || "Could not generate PDF", "error"); } }}>Export PDF</Button>
           <Button icon="edit" onClick={() => setEditOpen(true)} disabled={!canWrite}>Edit</Button>
           {!isClosed && (
             <Button variant="primary" icon="check" onClick={() => setStatus("Completed")} disabled={!canWrite}>Complete & sign</Button>
@@ -151,7 +151,7 @@ export default function WorkOrderDetailPage() {
         <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 text-[12px] dark:border-rose-400/20 dark:bg-rose-400/[0.08]">
           <Icon name="alert" size={17} className="text-rose-600 dark:text-rose-400" />
           <span className="font-semibold text-rose-800 dark:text-rose-200">SLA breach: {Math.abs(Math.round(left))} hours past the {wo.slaHours}-hour target.</span>
-          <span className="text-rose-700/80 dark:text-rose-300/80">Escalate to the biomedical manager and document the clinical impact.</span>
+          <span className="text-rose-700/80 dark:text-rose-300/80">Escalate to the maintenance manager and document the service impact.</span>
         </div>
       )}
 
@@ -215,7 +215,7 @@ export default function WorkOrderDetailPage() {
                     {[
                       { label: "Device", value: device?.name, sub: device?.tag },
                       { label: "Location", value: device?.department, sub: state.sites.find((site) => site.id === device?.siteId)?.short },
-                      { label: "Downtime", value: `${wo.downtimeHours} h`, sub: "clinical hours lost" },
+                      { label: "Downtime", value: `${wo.downtimeHours} h`, sub: "service hours lost" },
                       { label: "SLA target", value: `${wo.slaHours} h`, sub: left < 0 ? `${Math.abs(Math.round(left))}h over` : `${Math.round(left)}h remaining` }
                     ].map((item) => (
                       <div key={item.label}>
@@ -228,7 +228,7 @@ export default function WorkOrderDetailPage() {
                   <div className="rounded-xl border border-line bg-raised/50 p-4">
                     <div className="flex items-center gap-2 text-[12px] font-semibold text-ink"><Icon name="shieldCheck" size={15} className="text-brand" /> Regulatory handling</div>
                     <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
-                      This job is recorded against the device history file. Keep OEM service reports, calibration evidence, and clinical acceptance signatures attached before closing. Electronic sign-off is retained for 10 years under the clinic&apos;s ISO 13485 records policy.
+                      This job is recorded against the device history file. Keep OEM service reports, calibration evidence, and service acceptance signatures attached before closing. Electronic sign-off is retained for 10 years under the company&apos;s ISO 13485 records policy.
                     </p>
                   </div>
                 </div>
@@ -401,7 +401,7 @@ export default function WorkOrderDetailPage() {
               {[
                 { name: "OEM service report.pdf", size: "412 KB" },
                 { name: "Calibration evidence.pdf", size: "238 KB" },
-                { name: "Clinical acceptance.pdf", size: "96 KB" }
+                { name: "Service acceptance.pdf", size: "96 KB" }
               ].map((file) => (
                 <div key={file.name} className="flex items-center gap-2.5 px-5 py-2.5">
                   <Icon name="fileText" size={15} className="text-muted" />

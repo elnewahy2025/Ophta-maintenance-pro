@@ -25,13 +25,13 @@ export function LoginForm() {
         body: JSON.stringify({ email, password, remember }),
         credentials: "same-origin"
       });
-      const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+      const data = (await response.json().catch(() => null)) as { message?: string; user?: { role?: string } } | null;
       if (!response.ok) {
-        setError(payload?.message ?? "Sign-in failed. Try again.");
+        setError(data?.message ?? "Sign-in failed. Try again.");
         setBusy(false);
         return;
       }
-      router.replace("/");
+      router.replace(data?.user?.role === "Client" ? "/portal" : "/");
       router.refresh();
     } catch {
       setError("The server could not be reached. Check your connection and try again.");
@@ -47,8 +47,8 @@ export function LoginForm() {
           <div className="flex items-center gap-2.5">
             <LogoMark size={36} />
             <div>
-              <div className="text-[18px] font-semibold tracking-[-0.02em] text-white">IrisOps</div>
-              <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[#6E7F98]">Ophthalmic device management</div>
+              <div className="text-[18px] font-semibold tracking-[-0.02em] text-white">Optra Maintenance</div>
+              <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[#6E7F98]">Equipment maintenance management</div>
             </div>
           </div>
 
@@ -56,7 +56,7 @@ export function LoginForm() {
             Every device. Every service event. <span className="text-[#5FE3E3]">One source of truth.</span>
           </h1>
           <p className="mt-5 max-w-md text-[14px] leading-relaxed text-[#9EACC0]">
-            Maintenance, calibration, compliance, and lifecycle management purpose-built for ophthalmic clinics, imaging suites, and surgical centers.
+            Maintenance, calibration, compliance, and lifecycle management for equipment service companies, workshops, and customer facilities.
           </p>
 
           <div className="mt-10 grid max-w-lg grid-cols-2 gap-3">
@@ -89,20 +89,20 @@ export function LoginForm() {
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <LogoMark size={34} />
             <div>
-              <div className="text-[17px] font-semibold tracking-[-0.02em] text-ink">IrisOps</div>
-              <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">Ophthalmic CMMS</div>
+              <div className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Optra Maintenance</div>
+              <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">Maintenance CMMS</div>
             </div>
           </div>
 
           <div className="mb-7">
-            <div className="text-[11px] font-bold uppercase tracking-[0.13em] text-brand">Clinical engineering</div>
+            <div className="text-[11px] font-bold uppercase tracking-[0.13em] text-brand">Maintenance operations</div>
             <h2 className="mt-2 text-[27px] font-semibold tracking-[-0.03em] text-ink">Welcome back</h2>
             <p className="mt-1.5 text-[13px] text-muted">Sign in to your maintenance workspace.</p>
           </div>
 
           <form onSubmit={submit} className="space-y-4">
             <Field label="Work email" required>
-              <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@clinic.com" autoComplete="username" required autoFocus />
+              <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" autoComplete="username" required autoFocus />
             </Field>
             <Field label="Password" required>
               <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" autoComplete="current-password" required />
@@ -124,7 +124,7 @@ export function LoginForm() {
             </div>
 
             <Button type="submit" variant="primary" size="lg" className="mt-2 w-full" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in to IrisOps"}
+              {busy ? "Signing in…" : "Sign in to Optra Maintenance"}
             </Button>
           </form>
 
@@ -134,7 +134,7 @@ export function LoginForm() {
           </div>
 
           <div className="mt-8 flex items-center justify-between text-[10.5px] text-muted">
-            <span>© 2026 IrisOps</span>
+            <span>© 2026 Optra Maintenance</span>
             <span className="flex items-center gap-3"><span>Privacy</span><span>Security</span><span>Support</span></span>
           </div>
         </div>

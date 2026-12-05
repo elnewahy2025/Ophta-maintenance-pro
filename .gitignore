@@ -1,5 +1,9 @@
 .next
 node_modules
+# Skills are machine-wide (C:\ProgramData\agent-shared\skills), never per-repo.
+.agents/
+.claude/
+.opencode/
 *.tsbuildinfo
 tsconfig.tsbuildinfo
 data

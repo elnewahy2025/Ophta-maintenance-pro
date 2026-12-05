@@ -6,6 +6,10 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ \
   && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
+# The repo-level preinstall guard blocks npm on developer machines; the image
+# deliberately uses npm for a self-contained Linux build.
+COPY scripts/ensure-pnpm.mjs ./scripts/
+ENV OPTRA_ALLOW_NPM=1
 RUN npm ci
 
 FROM deps AS builder

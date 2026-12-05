@@ -142,3 +142,26 @@ export function downloadCsv(filename: string, headers: string[], rows: (string |
 export function daysBetween(start: string, end: string): number {
   return Math.round((parseDate(end).getTime() - parseDate(start).getTime()) / DAY);
 }
+
+
+export async function downloadPdf(report: string, filename: string, extra?: Record<string, unknown>) {
+  const res = await fetch("/api/export/pdf", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ report, filename, ...(extra || {}) }),
+  });
+  if (!res.ok) {
+    let msg = "Could not generate PDF.";
+    try { const j = await res.json(); msg = j?.error?.message || msg; } catch {}
+    throw new Error(msg);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename.endsWith(".pdf") ? filename : filename + ".pdf";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

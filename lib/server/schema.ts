@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const roleSchema = z.enum(["Admin", "Manager", "Technician", "Viewer"]);
+export const roleSchema = z.enum(["Admin", "Manager", "Technician", "Viewer", "Client"]);
 
 const text = (max = 500) => z.string().trim().min(1).max(max);
 const optionalText = (max = 500) => z.string().trim().max(max).default("");
@@ -48,7 +48,8 @@ const workOrderBase = {
   downtimeHours: hours.default(0),
   slaHours: z.number().finite().min(0).max(8760).default(48),
   signedBy: z.string().trim().max(120).nullish(),
-  sourceTicketId: z.string().trim().max(40).nullish()
+  sourceTicketId: z.string().trim().max(40).nullish(),
+  clientId: z.string().trim().max(40).nullish()
 };
 
 export const workOrderCreateSchema = z
@@ -87,6 +88,7 @@ export const deviceCreateSchema = z
     purchaseValue: money.default(0),
     vendorId: text(40),
     contractId: z.string().trim().max(40).nullish(),
+    clientId: z.string().trim().max(40).nullish(),
     notes: z.string().trim().max(4000).default(""),
     firmware: z.string().trim().max(80).default("n/a")
   })
@@ -144,7 +146,8 @@ const ticketBase = {
   issue: text(4000),
   severity: z.enum(["Critical", "High", "Medium", "Low"]),
   status: z.enum(["New", "Triaged", "Converted", "Closed"]),
-  workOrderId: z.string().trim().max(40).nullish()
+  workOrderId: z.string().trim().max(40).nullish(),
+  clientId: z.string().trim().max(40).nullish()
 };
 
 export const ticketCreateSchema = z
@@ -301,9 +304,16 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ ...commandBase, type: z.literal("notification.read"), id: idSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("notification.readAll") }).strict(),
   z.object({ ...commandBase, type: z.literal("settings.update"), patch: settingsPatchSchema }).strict(),
-  z.object({ ...commandBase, type: z.literal("user.create"), payload: z.object({ name: text(120), email: emailSchema, role: roleSchema, password: passwordSchema, teamMemberId: idSchema.nullish() }).strict() }).strict(),
-  z.object({ ...commandBase, type: z.literal("user.update"), id: idSchema, patch: z.object({ name: text(120), role: roleSchema, active: z.boolean(), teamMemberId: idSchema.nullish() }).partial().strict() }).strict(),
+  z.object({ ...commandBase, type: z.literal("user.create"), payload: z.object({ name: text(120), email: emailSchema, role: roleSchema, password: passwordSchema, teamMemberId: idSchema.nullish(), clientId: idSchema.nullish() }).strict() }).strict(),
+  z.object({ ...commandBase, type: z.literal("user.update"), id: idSchema, patch: z.object({ name: text(120), role: roleSchema, active: z.boolean(), teamMemberId: idSchema.nullish(), clientId: idSchema.nullish() }).partial().strict() }).strict(),
   z.object({ ...commandBase, type: z.literal("user.password"), id: idSchema, password: passwordSchema }).strict(),
+  z.object({ ...commandBase, type: z.literal("client.create"), payload: z.object({
+      name: text(200), contactName: optionalText(200), email: optionalText(200), phone: optionalText(60), address: optionalText(400), notes: optionalText(2000)
+    }).strict() }).strict(),
+  z.object({ ...commandBase, type: z.literal("client.update"), id: idSchema, patch: z.object({
+      name: text(200).optional(), contactName: optionalText(200).optional(), email: optionalText(200).optional(), phone: optionalText(60).optional(), address: optionalText(400).optional(), notes: optionalText(2000).optional()
+    }).strict().refine((v) => Object.keys(v).length > 0, "At least one field must be provided") }).strict(),
+  z.object({ ...commandBase, type: z.literal("client.delete"), id: idSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("admin.reset") }).strict()
 ]);
 

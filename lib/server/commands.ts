@@ -32,6 +32,12 @@ function requireRole(context: AuthContext, roles: Role[]): void {
   }
 }
 
+function requireNotClient(context: AuthContext): void {
+  if (context.user.role === "Client") {
+    throw new AppError(403, "forbidden", "Client portal accounts cannot perform this action.");
+  }
+}
+
 function audit(
   context: AuthContext,
   meta: CommandMeta,
@@ -109,14 +115,15 @@ export async function executeCommand(
       let id = "";
       writeTransaction((db) => {
         id = nextSequenceId("WO-", "work_orders", 4046);
-        const order: WorkOrder = {
+        const order = {
           ...command.payload,
           id,
+          clientId: (command.payload.clientId != null ? command.payload.clientId : device.clientId != null ? device.clientId : undefined) as string | undefined,
           createdAt: command.payload.createdAt ?? now,
           completedAt: command.payload.completedAt ?? undefined,
           signedBy: command.payload.signedBy ?? undefined,
           sourceTicketId: command.payload.sourceTicketId ?? undefined
-        };
+        } as WorkOrder;
         insertEntity(entityConfigs.workOrders, order, now);
         audit(context, meta, "Created work order", id, command.payload.title, "create");
         if (command.payload.priority === "Critical") {
@@ -132,6 +139,7 @@ export async function executeCommand(
     }
 
     case "workOrder.update": {
+      requireNotClient(context);
       requireRole(context, TECH);
       const existing = findEntity(entityConfigs.workOrders, command.id);
       if (!existing) throw new AppError(404, "not_found", "Work order not found.");
@@ -147,6 +155,7 @@ export async function executeCommand(
     }
 
     case "workOrder.complete": {
+      requireNotClient(context);
       requireRole(context, TECH);
       const existing = findEntity(entityConfigs.workOrders, command.id);
       if (!existing) throw new AppError(404, "not_found", "Work order not found.");
@@ -191,6 +200,7 @@ export async function executeCommand(
     }
 
     case "workOrder.delete": {
+      requireNotClient(context);
       requireRole(context, MANAGER);
       const existing = findEntity(entityConfigs.workOrders, command.id);
       if (!existing) throw new AppError(404, "not_found", "Work order not found.");
@@ -203,6 +213,7 @@ export async function executeCommand(
     }
 
     case "device.create": {
+      requireNotClient(context);
       requireRole(context, TECH);
       const site = findEntity(entityConfigs.sites, command.payload.siteId);
       if (!site) throw new AppError(400, "invalid_site", "The selected site does not exist.");
@@ -225,9 +236,10 @@ export async function executeCommand(
             ...command.payload,
             id,
             tag,
+            clientId: (command.payload.clientId != null ? command.payload.clientId : undefined) as string | undefined,
             lastPm: command.payload.lastPm ?? null,
             contractId: command.payload.contractId ?? undefined
-          },
+          } as Device,
           now
         );
         audit(context, meta, "Added asset", id, `${command.payload.manufacturer} ${command.payload.model}`, "create");
@@ -236,6 +248,7 @@ export async function executeCommand(
     }
 
     case "device.update": {
+      requireNotClient(context);
       requireRole(context, TECH);
       const existing = findEntity(entityConfigs.devices, command.id);
       if (!existing) throw new AppError(404, "not_found", "Asset not found.");
@@ -253,6 +266,7 @@ export async function executeCommand(
     }
 
     case "pm.create": {
+      requireNotClient(context);
       requireRole(context, TECH);
       requireDevice(command.payload.deviceId);
       requireTeamMember(command.payload.assigneeId);
@@ -275,6 +289,7 @@ export async function executeCommand(
     }
 
     case "pm.update": {
+      requireNotClient(context);
       requireRole(context, TECH);
       if (!findEntity(entityConfigs.pms, command.id)) throw new AppError(404, "not_found", "PM schedule not found.");
       if (command.patch.deviceId) requireDevice(command.patch.deviceId);
@@ -287,6 +302,7 @@ export async function executeCommand(
     }
 
     case "pm.complete": {
+      requireNotClient(context);
       requireRole(context, TECH);
       const pm = findEntity(entityConfigs.pms, command.id);
       if (!pm) throw new AppError(404, "not_found", "PM schedule not found.");
@@ -332,6 +348,7 @@ export async function executeCommand(
     }
 
     case "pm.dispatch": {
+      requireNotClient(context);
       requireRole(context, TECH);
       const pm = findEntity(entityConfigs.pms, command.id);
       if (!pm) throw new AppError(404, "not_found", "PM schedule not found.");
@@ -375,6 +392,7 @@ export async function executeCommand(
     }
 
     case "calibration.create": {
+      requireNotClient(context);
       requireRole(context, TECH);
       requireDevice(command.payload.deviceId);
       const now = new Date().toISOString();
@@ -388,6 +406,7 @@ export async function executeCommand(
     }
 
     case "part.create": {
+      requireNotClient(context);
       requireRole(context, TECH);
       if (!findEntity(entityConfigs.vendors, command.payload.supplierId)) {
         throw new AppError(400, "invalid_supplier", "The selected supplier does not exist.");
@@ -407,6 +426,7 @@ export async function executeCommand(
     }
 
     case "part.adjustStock": {
+      requireNotClient(context);
       requireRole(context, TECH);
       const part = findEntity(entityConfigs.parts, command.id);
       if (!part) throw new AppError(404, "not_found", "Part not found.");
@@ -427,6 +447,7 @@ export async function executeCommand(
     }
 
     case "part.receiveStock": {
+      requireNotClient(context);
       requireRole(context, TECH);
       const part = findEntity(entityConfigs.parts, command.id);
       if (!part) throw new AppError(404, "not_found", "Part not found.");
@@ -449,9 +470,10 @@ export async function executeCommand(
           {
             ...command.payload,
             id,
+            clientId: ((command.payload as any).clientId != null ? (command.payload as any).clientId : device.clientId != null ? device.clientId : undefined) as string | undefined,
             createdAt: command.payload.createdAt ?? now,
             workOrderId: command.payload.workOrderId ?? undefined
-          },
+          } as Ticket,
           now
         );
         audit(context, meta, "Reported fault", id, command.payload.issue.slice(0, 200), "create");
@@ -468,6 +490,7 @@ export async function executeCommand(
     }
 
     case "ticket.update": {
+      requireNotClient(context);
       requireRole(context, TECH);
       if (!findEntity(entityConfigs.tickets, command.id)) throw new AppError(404, "not_found", "Fault report not found.");
       writeTransaction(() => {
@@ -478,6 +501,7 @@ export async function executeCommand(
     }
 
     case "ticket.convert": {
+      requireNotClient(context);
       requireRole(context, TECH);
       const ticket = findEntity(entityConfigs.tickets, command.id);
       if (!ticket) throw new AppError(404, "not_found", "Fault report not found.");
@@ -511,7 +535,7 @@ export async function executeCommand(
             { id: "c1", label: "Reproduce and confirm fault", done: false },
             { id: "c2", label: "Identify root cause", done: false },
             { id: "c3", label: "Repair and verify", done: false },
-            { id: "c4", label: "Clinical sign-off", done: false }
+            { id: "c4", label: "Service sign-off", done: false }
           ],
           parts: [],
           laborHours: 0,
@@ -528,6 +552,7 @@ export async function executeCommand(
     }
 
     case "compliance.create": {
+      requireNotClient(context);
       requireRole(context, MANAGER);
       if (command.payload.linkedDeviceId) requireDevice(command.payload.linkedDeviceId);
       const now = new Date().toISOString();
@@ -550,6 +575,7 @@ export async function executeCommand(
     }
 
     case "compliance.update": {
+      requireNotClient(context);
       requireRole(context, MANAGER);
       if (!findEntity(entityConfigs.compliance, command.id)) throw new AppError(404, "not_found", "Compliance document not found.");
       if (command.patch.linkedDeviceId) requireDevice(command.patch.linkedDeviceId);
@@ -561,6 +587,7 @@ export async function executeCommand(
     }
 
     case "vendor.create": {
+      requireNotClient(context);
       requireRole(context, MANAGER);
       const now = new Date().toISOString();
       let id = "";
@@ -573,6 +600,7 @@ export async function executeCommand(
     }
 
     case "vendor.update": {
+      requireNotClient(context);
       requireRole(context, MANAGER);
       if (!findEntity(entityConfigs.vendors, command.id)) throw new AppError(404, "not_found", "Vendor not found.");
       writeTransaction(() => {
@@ -583,6 +611,7 @@ export async function executeCommand(
     }
 
     case "contract.create": {
+      requireNotClient(context);
       requireRole(context, MANAGER);
       if (!findEntity(entityConfigs.vendors, command.payload.vendorId)) {
         throw new AppError(400, "invalid_vendor", "The selected vendor does not exist.");
@@ -598,6 +627,7 @@ export async function executeCommand(
     }
 
     case "contract.update": {
+      requireNotClient(context);
       requireRole(context, MANAGER);
       if (!findEntity(entityConfigs.contracts, command.id)) throw new AppError(404, "not_found", "Contract not found.");
       if (command.patch.vendorId && !findEntity(entityConfigs.vendors, command.patch.vendorId)) {
@@ -611,6 +641,7 @@ export async function executeCommand(
     }
 
     case "team.create": {
+      requireNotClient(context);
       requireRole(context, MANAGER);
       const now = new Date().toISOString();
       let id = "";
@@ -623,6 +654,7 @@ export async function executeCommand(
     }
 
     case "team.update": {
+      requireNotClient(context);
       requireRole(context, MANAGER);
       if (!findEntity(entityConfigs.team, command.id)) throw new AppError(404, "not_found", "Team member not found.");
       writeTransaction(() => {
@@ -652,6 +684,7 @@ export async function executeCommand(
     }
 
     case "settings.update": {
+      requireNotClient(context);
       const personal = {
         theme: command.patch.theme,
         compact: command.patch.compact,
@@ -682,12 +715,16 @@ export async function executeCommand(
     }
 
     case "user.create": {
+      requireNotClient(context);
       requireRole(context, ADMIN);
       if (findUserByEmail(command.payload.email)) {
         throw new AppError(409, "duplicate_email", "A user with this email already exists.");
       }
       if (command.payload.teamMemberId && !findEntity(entityConfigs.team, command.payload.teamMemberId)) {
         throw new AppError(400, "invalid_team_member", "The selected team member does not exist.");
+      }
+      if (command.payload.clientId && !findEntity(entityConfigs.clients, command.payload.clientId)) {
+        throw new AppError(400, "invalid_client", "The selected client does not exist.");
       }
       const passwordHash = await hashPassword(command.payload.password);
       let id = "";
@@ -697,7 +734,8 @@ export async function executeCommand(
           email: command.payload.email,
           role: command.payload.role,
           passwordHash,
-          teamMemberId: command.payload.teamMemberId ?? null
+          teamMemberId: command.payload.teamMemberId ?? null,
+          clientId: command.payload.clientId ?? null
         });
         audit(context, meta, "Created user", id, `${command.payload.email} · ${command.payload.role}`, "create");
       });
@@ -705,6 +743,7 @@ export async function executeCommand(
     }
 
     case "user.update": {
+      requireNotClient(context);
       requireRole(context, ADMIN);
       const target = findUserById(command.id);
       if (!target) throw new AppError(404, "not_found", "User not found.");
@@ -714,13 +753,17 @@ export async function executeCommand(
       if (command.patch.teamMemberId && !findEntity(entityConfigs.team, command.patch.teamMemberId)) {
         throw new AppError(400, "invalid_team_member", "The selected team member does not exist.");
       }
+      if (command.patch.clientId && !findEntity(entityConfigs.clients, command.patch.clientId)) {
+        throw new AppError(400, "invalid_client", "The selected client does not exist.");
+      }
       guardUserChange(command.id, command.patch.role, command.patch.active);
       writeTransaction(() => {
         updateUserRecord(command.id, {
           name: command.patch.name,
           role: command.patch.role,
           active: command.patch.active,
-          teamMemberId: command.patch.teamMemberId
+          teamMemberId: command.patch.teamMemberId,
+          clientId: command.patch.clientId
         });
         audit(context, meta, "Updated user", command.id, Object.keys(command.patch).join(", "), "update");
       });
@@ -728,6 +771,7 @@ export async function executeCommand(
     }
 
     case "user.password": {
+      requireNotClient(context);
       requireRole(context, ADMIN);
       if (!findUserById(command.id)) throw new AppError(404, "not_found", "User not found.");
       const passwordHash = await hashPassword(command.password);
@@ -738,7 +782,48 @@ export async function executeCommand(
       return { resultId: command.id };
     }
 
+    case "client.create": {
+      requireNotClient(context);
+      requireRole(context, MANAGER);
+      const now = new Date().toISOString();
+      let id = "";
+      writeTransaction(() => {
+        id = nextSequenceId("CL-", "clients", 200);
+        insertEntity(entityConfigs.clients, { id, ...command.payload }, now);
+        audit(context, meta, "Created client", id, command.payload.name, "create");
+      });
+      return { resultId: id };
+    }
+
+    case "client.update": {
+      requireNotClient(context);
+      requireRole(context, MANAGER);
+      if (!findEntity(entityConfigs.clients, command.id)) throw new AppError(404, "not_found", "Client not found.");
+      writeTransaction(() => {
+        updateEntity(entityConfigs.clients, command.id, command.patch as any);
+        audit(context, meta, "Updated client", command.id, Object.keys(command.patch).join(", "), "update");
+      });
+      return { resultId: command.id };
+    }
+
+    case "client.delete": {
+      requireNotClient(context);
+      requireRole(context, MANAGER);
+      const existing = findEntity(entityConfigs.clients, command.id);
+      if (!existing) throw new AppError(404, "not_found", "Client not found.");
+      writeTransaction((db) => {
+        db.prepare("UPDATE devices SET client_id = NULL WHERE client_id = ?").run(command.id);
+        db.prepare("UPDATE work_orders SET client_id = NULL WHERE client_id = ?").run(command.id);
+        db.prepare("UPDATE tickets SET client_id = NULL WHERE client_id = ?").run(command.id);
+        db.prepare("UPDATE users SET client_id = NULL WHERE client_id = ?").run(command.id);
+        deleteEntity(entityConfigs.clients, command.id);
+        audit(context, meta, "Deleted client", command.id, existing.name, "delete");
+      });
+      return { resultId: command.id };
+    }
+
     case "admin.reset": {
+      requireNotClient(context);
       requireRole(context, ADMIN);
       resetOperationalData();
       writeTransaction(() => {

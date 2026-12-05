@@ -1,0 +1,7 @@
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+
+# Machine-wide package content. Same C: volume, so pnpm hard-links instead of copy.
+storeDir: C:/ProgramData/agent-shared/pnpm-store
+packageImportMethod: hardlink

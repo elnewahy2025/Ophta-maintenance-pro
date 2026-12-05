@@ -22,7 +22,8 @@ import type {
   TeamMember,
   Ticket,
   Vendor,
-  WorkOrder
+  WorkOrder,
+  Client
 } from "./types";
 
 type ToastTone = "success" | "info" | "warning" | "error";
@@ -36,6 +37,7 @@ type StoreValue = {
   canWrite: boolean;
   canManage: boolean;
   canAdmin: boolean;
+  isClient: boolean;
   toast: { id: number; message: string; tone: ToastTone } | null;
   notify: (message: string, tone?: ToastTone) => void;
   refresh: () => Promise<void>;
@@ -67,6 +69,9 @@ type StoreValue = {
   updateContract: (id: string, patch: Partial<Contract>) => Promise<string>;
   addTeamMember: (member: Omit<TeamMember, "id">) => Promise<string>;
   updateTeamMember: (id: string, patch: Partial<TeamMember>) => Promise<string>;
+  addClient: (payload: Omit<Client, "id">) => Promise<string>;
+  updateClient: (id: string, patch: Partial<Client>) => Promise<string>;
+  deleteClient: (id: string) => Promise<string>;
   resetDemo: () => Promise<void>;
   createUser: (payload: {
     name: string;
@@ -74,10 +79,17 @@ type StoreValue = {
     role: SessionUser["role"];
     password: string;
     teamMemberId?: string | null;
+    clientId?: string | null;
   }) => Promise<string>;
   updateUser: (
     id: string,
-    patch: { name?: string; role?: SessionUser["role"]; active?: boolean; teamMemberId?: string | null }
+    patch: {
+      name?: string;
+      role?: SessionUser["role"];
+      active?: boolean;
+      teamMemberId?: string | null;
+      clientId?: string | null;
+    }
   ) => Promise<string>;
   setUserPassword: (id: string, password: string) => Promise<string>;
 };
@@ -371,6 +383,20 @@ export function StoreProvider({
     [run]
   );
 
+  const addClient = useCallback(
+    (payload: Omit<Client, "id">) =>
+      run({ type: "client.create", payload }).then((id) => { if (id) notify("Client created", "success"); return id; }),
+    [notify, run]
+  );
+  const updateClient = useCallback(
+    (id: string, patch: Partial<Client>) => run({ type: "client.update", id, patch }).then((r) => { notify("Client updated", "success"); return r; }),
+    [notify, run]
+  );
+  const deleteClient = useCallback(
+    (id: string) => run({ type: "client.delete", id }).then((r) => { notify("Client removed", "success"); return r; }),
+    [notify, run]
+  );
+
   const addVendor = useCallback(
     (vendor: Omit<Vendor, "id">) =>
       run({ type: "vendor.create", payload: vendor }).then((id) => {
@@ -447,6 +473,7 @@ export function StoreProvider({
   const canWrite = user.role !== "Viewer";
   const canManage = user.role === "Admin" || user.role === "Manager";
   const canAdmin = user.role === "Admin";
+  const isClient = user.role === "Client";
 
   const value = useMemo<StoreValue>(
     () => ({
@@ -456,6 +483,7 @@ export function StoreProvider({
       canWrite,
       canManage,
       canAdmin,
+      isClient,
       toast,
       notify,
       refresh,
@@ -481,7 +509,10 @@ export function StoreProvider({
       convertTicket,
       addCompliance,
       updateCompliance,
+      addClient,
       addVendor,
+      updateClient,
+      deleteClient,
       updateVendor,
       addContract,
       updateContract,

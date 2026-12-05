@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       userAgent: request.headers.get("user-agent")
     });
 
-    const response = NextResponse.json({ ok: true });
+    const response = NextResponse.json({ ok: true, user: { role: user.role } });
     response.cookies.set(sessionCookie(session.token, session.maxAge, isSecureRequest(request)));
     return noStore(response);
   } catch (error) {

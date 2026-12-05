@@ -26,7 +26,7 @@ export const DEFAULT_ORG_SETTINGS: Omit<
   Settings,
   "theme" | "activeSite" | "compact" | "defaultWorkOrderView"
 > = {
-  organization: "IrisOps",
+  organization: "Optra Maintenance",
   contactName: "",
   contactEmail: "",
   contactPhone: "",

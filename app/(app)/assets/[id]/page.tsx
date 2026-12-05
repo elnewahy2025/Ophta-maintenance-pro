@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { isOpen, priorityTone, statusTone, vendorMap } from "@/lib/selectors";
-import { cn, daysUntil, dueLabel, fmtDate, money, relativeTime } from "@/lib/utils";
+import { cn, daysUntil, dueLabel, fmtDate, money, relativeTime , downloadPdf } from "@/lib/utils";
 import type { Criticality, DeviceStatus } from "@/lib/types";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, Select, Tabs, Textarea, type Tone } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
@@ -42,7 +42,7 @@ export default function AssetDetailPage() {
   const [editNotes, setEditNotes] = useState(device?.notes ?? "");
   const [editFirmware, setEditFirmware] = useState(device?.firmware ?? "");
 
-  const [calStandard, setCalStandard] = useState("Reference manometer / model eye");
+  const [calStandard, setCalStandard] = useState("Reference manometer / calibrated gauge");
   const [calBy, setCalBy] = useState(currentUser.name);
   const [calDate, setCalDate] = useState(new Date().toISOString().slice(0, 10));
   const [calNext, setCalNext] = useState("");
@@ -320,7 +320,7 @@ export default function AssetDetailPage() {
                 <div className="text-[10px] text-muted">{device.name}</div>
                 <div className="mt-1 font-mono text-[9px] text-muted">{device.serial}</div>
               </div>
-              <Button size="sm" icon="download" className="mt-3 w-full" onClick={() => notify("Asset label prepared for printing", "info")}>Download label</Button>
+              <Button size="sm" icon="download" className="mt-3 w-full" onClick={async () => { try { await downloadPdf("asset-label", (device.tag||"asset")+"-label.pdf", { id: device.id }); notify("Asset label PDF downloaded","success"); } catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}>Download label (PDF)</Button>
             </div>
           </Card>
 
@@ -382,7 +382,7 @@ export default function AssetDetailPage() {
       </Modal>
 
       <Modal open={qrOpen} onClose={() => setQrOpen(false)} title="Asset QR label" subtitle={`${device.tag} · ${device.name}`} size="sm"
-        footer={<><Button onClick={() => setQrOpen(false)}>Close</Button><Button variant="primary" icon="download" onClick={() => notify("Label queued for label printer", "success")}>Print label</Button></>}>
+        footer={<><Button onClick={() => setQrOpen(false)}>Close</Button><Button variant="primary" icon="download" onClick={async () => { try { await downloadPdf("asset-label", (device.tag||"asset")+"-label.pdf", { id: device.id }); notify("Asset label PDF downloaded","success"); } catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}>Download PDF</Button></>}>
         <div className="flex flex-col items-center gap-4 rounded-xl border border-line bg-raised/40 p-6">
           <QrCode value={`${device.tag}|${device.serial}|${device.id}`} size={220} />
           <div className="text-center">
@@ -390,7 +390,7 @@ export default function AssetDetailPage() {
             <div className="text-[11px] text-muted">{device.manufacturer} {device.model}</div>
             <div className="mt-1 font-mono text-[9.5px] text-muted">{device.serial}</div>
           </div>
-          <div className="text-center text-[10px] text-muted">Meridian Eye Institute · Biomedical Engineering</div>
+          <div className="text-center text-[10px] text-muted">Optra Maintenance · Maintenance Engineering</div>
         </div>
       </Modal>
 

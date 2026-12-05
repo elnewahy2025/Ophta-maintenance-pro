@@ -14,13 +14,15 @@ type DemoAccount = {
   email: string;
   role: Role;
   teamMemberId: string | null;
+  clientId?: string | null;
 };
 
 const DEMO_ACCOUNTS: DemoAccount[] = [
-  { name: "Workspace Administrator", email: "admin@irisops.local", role: "Admin", teamMemberId: null },
-  { name: "Layla Haddad", email: "manager@irisops.local", role: "Manager", teamMemberId: "TM-01" },
-  { name: "Omar Farouk", email: "tech@irisops.local", role: "Technician", teamMemberId: "TM-02" },
-  { name: "Clinical Viewer", email: "viewer@irisops.local", role: "Viewer", teamMemberId: null }
+  { name: "Workspace Administrator", email: "admin@optra.local", role: "Admin", teamMemberId: null },
+  { name: "Layla Haddad", email: "manager@optra.local", role: "Manager", teamMemberId: "TM-01" },
+  { name: "Omar Farouk", email: "tech@optra.local", role: "Technician", teamMemberId: "TM-02" },
+  { name: "Operations Viewer", email: "viewer@optra.local", role: "Viewer", teamMemberId: null },
+  { name: "Acme Portal User", email: "client@optra.local", role: "Client", teamMemberId: null, clientId: "cl-acme" }
 ];
 
 function argValue(name: string, fallback: string): string {
@@ -37,7 +39,7 @@ function generatePassword(): string {
 async function main() {
   const reset = process.argv.includes("--reset");
   const includeDemoUsers = !process.argv.includes("--no-demo-users");
-  const organization = argValue("--organization", "Meridian Eye Institute");
+  const organization = argValue("--organization", "Optra Maintenance Services");
 
   ensureOrganizationSettings({ organization });
 
@@ -62,7 +64,7 @@ async function main() {
 
   const sharedPassword = process.env.IRISOPS_DEMO_PASSWORD;
   const credentials: string[] = [
-    "# IrisOps demo credentials",
+    "# Optra Maintenance demo credentials",
     `# Generated ${new Date().toISOString()}`,
     "# Delete this file after signing in and changing every password.",
     ""
@@ -77,7 +79,8 @@ async function main() {
       email: account.email,
       role: account.role,
       passwordHash,
-      teamMemberId: account.teamMemberId
+      teamMemberId: account.teamMemberId,
+      clientId: account.clientId ?? null
     });
     appendAudit({
       actor: "System",

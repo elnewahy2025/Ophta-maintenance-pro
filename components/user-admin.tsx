@@ -7,7 +7,7 @@ import { fmtDateTime } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select } from "./ui";
 import { Icon } from "./icons";
 
-const ROLES: Role[] = ["Admin", "Manager", "Technician", "Viewer"];
+const ROLES: Role[] = ["Admin", "Manager", "Technician", "Viewer", "Client"];
 
 function NewUserModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { state, createUser } = useStore();
@@ -16,6 +16,7 @@ function NewUserModal({ open, onClose }: { open: boolean; onClose: () => void })
   const [role, setRole] = useState<Role>("Technician");
   const [password, setPassword] = useState("");
   const [teamMemberId, setTeamMemberId] = useState("");
+  const [clientId, setClientId] = useState("");
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: React.FormEvent) => {
@@ -27,7 +28,8 @@ function NewUserModal({ open, onClose }: { open: boolean; onClose: () => void })
       email: email.trim(),
       role,
       password,
-      teamMemberId: teamMemberId || null
+      teamMemberId: teamMemberId || null,
+      clientId: role === "Client" ? clientId || null : null
     });
     setBusy(false);
     if (!id) return;
@@ -35,6 +37,7 @@ function NewUserModal({ open, onClose }: { open: boolean; onClose: () => void })
     setEmail("");
     setPassword("");
     setTeamMemberId("");
+    setClientId("");
     setRole("Technician");
     onClose();
   };
@@ -59,13 +62,21 @@ function NewUserModal({ open, onClose }: { open: boolean; onClose: () => void })
           <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Nadia Rahman" required />
         </Field>
         <Field label="Work email" required>
-          <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nadia@clinic.com" required />
+          <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nadia@example.com" required />
         </Field>
         <Field label="Role">
           <Select value={role} onChange={(event) => setRole(event.target.value as Role)}>
             {ROLES.map((item) => <option key={item} value={item}>{item}</option>)}
           </Select>
         </Field>
+        {role === "Client" && (
+          <Field label="Client company" hint="Scopes the portal to this client's devices, work orders, and service requests.">
+            <Select value={clientId} onChange={(event) => setClientId(event.target.value)}>
+              <option value="">Select client…</option>
+              {state.clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+            </Select>
+          </Field>
+        )}
         <Field label="Linked team member" hint="Optional. Links sign-off and assignment to the roster.">
           <Select value={teamMemberId} onChange={(event) => setTeamMemberId(event.target.value)}>
             <option value="">No linked team member</option>
@@ -172,12 +183,26 @@ export function UserAdmin() {
                     <td className="px-3 py-3">
                       <Select
                         value={user.role}
-                        onChange={(event) => void updateUser(user.id, { role: event.target.value as Role })}
+                        onChange={(event) => {
+                          const role = event.target.value as Role;
+                          void updateUser(user.id, role === "Client" ? { role } : { role, clientId: null });
+                        }}
                         className="h-8 min-w-[120px] text-[11px]"
                         aria-label={`Role for ${user.name}`}
                       >
                         {ROLES.map((role) => <option key={role} value={role}>{role}</option>)}
                       </Select>
+                      {user.role === "Client" && (
+                        <Select
+                          value={user.clientId ?? ""}
+                          onChange={(event) => void updateUser(user.id, { clientId: event.target.value || null })}
+                          className="mt-1.5 h-8 min-w-[120px] text-[11px]"
+                          aria-label={`Client company for ${user.name}`}
+                        >
+                          <option value="">No client linked</option>
+                          {state.clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+                        </Select>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       {user.active ? <Badge tone="good" dot>Active</Badge> : <Badge tone="neutral">Disabled</Badge>}

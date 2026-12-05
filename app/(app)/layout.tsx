@@ -11,6 +11,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (countUsers() === 0) redirect("/setup");
   const session = await getSessionFromCookies();
   if (!session) redirect("/login");
+  if (session.user.role === "Client") redirect("/portal");
   const state = getAppState(session.user);
 
   return (

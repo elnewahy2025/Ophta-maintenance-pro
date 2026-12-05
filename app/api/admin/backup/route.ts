@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       new NextResponse(JSON.stringify(exported, null, 2), {
         headers: {
           "Content-Type": "application/json; charset=utf-8",
-          "Content-Disposition": `attachment; filename="irisops-backup-${stamp}.json"`
+          "Content-Disposition": `attachment; filename="optra-backup-${stamp}.json"`
         }
       })
     );

@@ -16,7 +16,7 @@ export type UserRecord = {
   last_login_at: string | null;
 };
 
-const USER_COLUMNS = `id, email, name, password_hash, role, team_member_id, active, created_at, updated_at, last_login_at`;
+const USER_COLUMNS = `id, email, name, password_hash, role, team_member_id, client_id, active, created_at, updated_at, last_login_at`;
 
 export function countUsers(): number {
   const row = getDb().prepare("SELECT COUNT(*) AS count FROM users").get() as { count: number };
@@ -41,7 +41,7 @@ export function findUserById(id: string): UserRecord | null {
 export function listUsers(): UserSummary[] {
   const rows = getDb()
     .prepare(
-      `SELECT id, name, email, role, team_member_id, active, last_login_at, created_at
+      `SELECT id, name, email, role, team_member_id, client_id, active, last_login_at, created_at
        FROM users ORDER BY created_at ASC`
     )
     .all() as {
@@ -50,6 +50,7 @@ export function listUsers(): UserSummary[] {
     email: string;
     role: Role;
     team_member_id: string | null;
+    client_id: string | null;
     active: number;
     last_login_at: string | null;
     created_at: string;
@@ -60,6 +61,7 @@ export function listUsers(): UserSummary[] {
     email: row.email,
     role: row.role,
     teamMemberId: row.team_member_id,
+    clientId: row.client_id ?? null,
     active: Boolean(row.active),
     lastLoginAt: row.last_login_at,
     createdAt: row.created_at
@@ -72,13 +74,14 @@ export function insertUser(input: {
   role: Role;
   passwordHash: string;
   teamMemberId?: string | null;
+  clientId?: string | null;
 }): string {
   const now = new Date().toISOString();
   const id = `USR-${randomUUID()}`;
   getDb()
     .prepare(
-      `INSERT INTO users (id, email, name, password_hash, role, team_member_id, active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`
+      `INSERT INTO users (id, email, name, password_hash, role, team_member_id, client_id, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
     )
     .run(
       id,
@@ -87,6 +90,7 @@ export function insertUser(input: {
       input.passwordHash,
       input.role,
       input.teamMemberId ?? null,
+      input.clientId ?? null,
       now,
       now
     );
@@ -118,7 +122,13 @@ export function guardUserChange(userId: string, nextRole?: Role, nextActive?: bo
 
 export function updateUserRecord(
   userId: string,
-  patch: { name?: string; role?: Role; active?: boolean; teamMemberId?: string | null }
+  patch: {
+    name?: string;
+    role?: Role;
+    active?: boolean;
+    teamMemberId?: string | null;
+    clientId?: string | null;
+  }
 ): void {
   const columns: string[] = [];
   const values: unknown[] = [];
@@ -137,6 +147,10 @@ export function updateUserRecord(
   if (patch.teamMemberId !== undefined) {
     columns.push("team_member_id = ?");
     values.push(patch.teamMemberId);
+  }
+  if (patch.clientId !== undefined) {
+    columns.push("client_id = ?");
+    values.push(patch.clientId);
   }
   if (columns.length === 0) return;
   columns.push("updated_at = ?");

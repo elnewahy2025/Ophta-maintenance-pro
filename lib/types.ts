@@ -1,9 +1,32 @@
+export type Role = "Admin" | "Manager" | "Technician" | "Viewer" | "Client";
+
+export type SessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  teamMemberId: string | null;
+  clientId: string | null;
+  initials: string;
+  csrfToken: string;
+};
+
+export type Client = {
+  id: string;
+  name: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  address: string;
+  notes: string;
+};
+
 export type Site = {
   id: string;
   name: string;
   short: string;
   address: string;
-  kind: "Clinic" | "Surgical Center" | "Satellite";
+  kind: "Plant" | "Satellite" | "Depot" | "Warehouse" | "Office" | "Workshop";
 };
 
 export type DeviceStatus = "Operational" | "In Maintenance" | "Fault" | "Retired";
@@ -30,6 +53,7 @@ export type Device = {
   purchaseValue: number;
   vendorId: string;
   contractId?: string;
+  clientId?: string;
   notes: string;
   firmware: string;
 };
@@ -60,6 +84,7 @@ export type WorkOrder = {
   slaHours: number;
   signedBy?: string;
   sourceTicketId?: string;
+  clientId?: string;
 };
 
 export type PMFrequency = "Monthly" | "Quarterly" | "Semi-annual" | "Annual" | "Biennial";
@@ -138,6 +163,7 @@ export type Ticket = {
   severity: "Critical" | "High" | "Medium" | "Low";
   status: "New" | "Triaged" | "Converted" | "Closed";
   workOrderId?: string;
+  clientId?: string;
 };
 
 export type TeamMember = {
@@ -186,24 +212,13 @@ export type AppNotification = {
   href?: string;
 };
 
-export type Role = "Admin" | "Manager" | "Technician" | "Viewer";
-
-export type SessionUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: Role;
-  teamMemberId: string | null;
-  initials: string;
-  csrfToken: string;
-};
-
 export type UserSummary = {
   id: string;
   name: string;
   email: string;
   role: Role;
   teamMemberId: string | null;
+  clientId: string | null;
   active: boolean;
   lastLoginAt: string | null;
   createdAt: string;
@@ -235,6 +250,7 @@ export type Settings = {
 
 export type AppState = {
   users: UserSummary[];
+  clients: Client[];
   sites: Site[];
   devices: Device[];
   workOrders: WorkOrder[];

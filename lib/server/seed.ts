@@ -18,7 +18,8 @@ const DELETE_ORDER = [
   "parts",
   "vendors",
   "sites",
-  "team_members"
+  "team_members",
+  "clients"
 ];
 
 function emptyState(): AppState {
@@ -33,6 +34,11 @@ export function seedOperationalData(options: { reset?: boolean; includeAudit?: b
         .prepare("SELECT id, team_member_id FROM users WHERE team_member_id IS NOT NULL")
         .all() as { id: string; team_member_id: string }[])
     : [];
+  const clientLinks = options.reset
+    ? (db
+        .prepare("SELECT id, client_id FROM users WHERE client_id IS NOT NULL")
+        .all() as { id: string; client_id: string }[])
+    : [];
 
   if (options.reset) {
     for (const table of DELETE_ORDER) {
@@ -40,6 +46,7 @@ export function seedOperationalData(options: { reset?: boolean; includeAudit?: b
     }
   }
 
+  insertMany(entityConfigs.clients, state.clients);
   insertMany(entityConfigs.sites, state.sites);
   insertMany(entityConfigs.vendors, state.vendors);
   insertMany(entityConfigs.contracts, state.contracts);
@@ -71,7 +78,7 @@ export function seedOperationalData(options: { reset?: boolean; includeAudit?: b
   if (!hasOrganizationSettings()) {
     ensureOrganizationSettings({
       ...state.settings,
-      organization: "Meridian Eye Institute"
+      organization: "Optra Maintenance Services"
     });
   }
 
@@ -80,6 +87,14 @@ export function seedOperationalData(options: { reset?: boolean; includeAudit?: b
     for (const link of links) {
       const exists = db.prepare("SELECT 1 FROM team_members WHERE id = ?").get(link.team_member_id);
       restore.run(exists ? link.team_member_id : null, link.id);
+    }
+  }
+
+  if (clientLinks.length > 0) {
+    const restoreClient = db.prepare("UPDATE users SET client_id = ? WHERE id = ?");
+    for (const link of clientLinks) {
+      const exists = db.prepare("SELECT 1 FROM clients WHERE id = ?").get(link.client_id);
+      restoreClient.run(exists ? link.client_id : null, link.id);
     }
   }
 

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { deviceMap, isOverduePm, memberMap, siteMap } from "@/lib/selectors";
 import type { PMFrequency } from "@/lib/types";
-import { cn, daysUntil, dateOnly, downloadCsv, dueLabel, fmtDate, today } from "@/lib/utils";
+import { cn, daysUntil, dateOnly, downloadCsv, dueLabel, fmtDate, today, downloadPdf } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Progress, SearchInput, Select, Tabs, Textarea } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 
@@ -28,7 +28,7 @@ function NewPMModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [nextDue, setNextDue] = useState("");
   const [assigneeId, setAssigneeId] = useState(state.team[1]?.id ?? "");
   const [estimatedHours, setEstimatedHours] = useState(2);
-  const [checklist, setChecklist] = useState("Inspect and clean optics\nVerify calibration\nCheck electrical safety\nClinical sign-off");
+  const [checklist, setChecklist] = useState("Inspect and clean optics\nVerify calibration\nCheck electrical safety\nService sign-off");
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -50,10 +50,10 @@ function NewPMModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="New preventive maintenance schedule" subtitle="Recurring PM is generated from OEM recommendations and clinical risk." size="lg"
+    <Modal open={open} onClose={onClose} title="New preventive maintenance schedule" subtitle="Recurring PM is generated from OEM recommendations and service risk." size="lg"
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon="plus" onClick={submit}>Create schedule</Button></>}>
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Schedule title" required className="sm:col-span-2"><Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. OCT six-month service" /></Field>
+        <Field label="Schedule title" required className="sm:col-span-2"><Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Compressor six-month service" /></Field>
         <Field label="Device" required>
           <Select value={deviceId} onChange={(event) => setDeviceId(event.target.value)}>
             {state.devices.filter((device) => device.status !== "Retired").map((device) => <option key={device.id} value={device.id}>{device.tag} · {device.name}</option>)}
@@ -129,7 +129,7 @@ export default function PreventivePage() {
   const selected = active.filter((pm) => pm.nextDue === selectedDay);
 
   const exportCsv = () => {
-    downloadCsv("irisops-pm-schedule.csv",
+    downloadCsv("optra-pm-schedule.csv",
       ["ID", "Title", "Device", "Site", "Frequency", "Last done", "Next due", "Technician", "Estimated hours", "Status"],
       filtered.map((pm) => {
         const device = devices.get(pm.deviceId);
@@ -147,17 +147,21 @@ export default function PreventivePage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Scheduled maintenance"
-        title="Preventive Maintenance"
-        description="OEM-aligned PM schedules, compliance forecasting, and one-click dispatch. Keep every ophthalmic asset inside its service interval."
-        actions={<><Button icon="download" onClick={exportCsv}>Export schedule</Button><Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>New schedule</Button></>}
+        title="Preventive maintenance"
+        description="OEM-aligned PM schedules, compliance forecasting, and one-click dispatch from plan to work order."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button icon="download" onClick={async()=>{try{await downloadPdf("pm","preventive-maintenance.pdf");}catch(e:any){notify(e?.message||"Could not generate PDF","error");}}}>Export PDF</Button>
+            <Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>New schedule</Button>
+          </div>
+        }
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "PM compliance", value: `${compliance.toFixed(0)}%`, hint: `${active.length - overdue.length} of ${active.length} on time`, icon: "shieldCheck" as IconName, cls: compliance > 90 ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300" : "bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300" },
           { label: "Overdue", value: overdue.length, hint: "past service interval", icon: "alert" as IconName, cls: "bg-rose-50 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300" },
-          { label: "Due in 14 days", value: dueSoon.length, hint: "plan OR / clinic time", icon: "calendar" as IconName, cls: "bg-blue-50 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300" },
+          { label: "Due in 14 days", value: dueSoon.length, hint: "planning / uptime", icon: "calendar" as IconName, cls: "bg-blue-50 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300" },
           { label: "Planned hours", value: `${estHours.toFixed(1)}h`, hint: "next cycle workload", icon: "clock" as IconName, cls: "bg-violet-50 text-violet-600 dark:bg-violet-400/10 dark:text-violet-300" }
         ].map((item) => (
           <Card key={item.label} className="flex items-center gap-3.5 p-4">
@@ -275,7 +279,7 @@ export default function PreventivePage() {
                   <span className="font-semibold text-muted">{compliance.toFixed(0)}%</span>
                 </div>
                 <Progress value={compliance} tone={compliance > 90 ? "good" : "warn"} />
-                <div className="mt-3 text-[10px] leading-relaxed text-muted">Overdue PMs are escalated to the biomedical manager and appear in the daily compliance digest.</div>
+                <div className="mt-3 text-[10px] leading-relaxed text-muted">Overdue PMs are escalated to the maintenance manager and appear in the daily compliance digest.</div>
               </div>
             </div>
           </div>
@@ -381,7 +385,7 @@ export default function PreventivePage() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader title="Overdue & at-risk schedules" subtitle="Escalated to the biomedical manager" action={<Link href="/reports" className="text-[11.5px] font-semibold text-brand hover:underline">Compliance report</Link>} />
+          <CardHeader title="Overdue & at-risk schedules" subtitle="Escalated to the maintenance manager" action={<Link href="/reports" className="text-[11.5px] font-semibold text-brand hover:underline">Compliance report</Link>} />
           <div className="divide-y divide-line/70">
             {[...overdue, ...dueSoon].slice(0, 5).map((pm) => {
               const device = devices.get(pm.deviceId);

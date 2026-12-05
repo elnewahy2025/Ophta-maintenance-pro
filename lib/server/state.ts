@@ -66,20 +66,38 @@ export function createNotification(input: {
 }
 
 export function getAppState(user: SessionUser): AppState {
+  const clients = listEntities(entityConfigs.clients);
+  const devices = listEntities(entityConfigs.devices);
+  const workOrders = listEntities(entityConfigs.workOrders);
+  const tickets = listEntities(entityConfigs.tickets);
+  const pms = listEntities(entityConfigs.pms);
+  const calibrations = listEntities(entityConfigs.calibrations);
+
+  const isClient = user.role === "Client";
+  const clientId = user.clientId ?? null;
+  const scopedDevices = isClient ? devices.filter((d) => d.clientId === clientId) : devices;
+  const deviceIds = new Set(scopedDevices.map((d) => d.id));
+  const scopedWorkOrders = isClient ? workOrders.filter((w) => w.clientId === clientId || deviceIds.has(w.deviceId)) : workOrders;
+  const scopedTickets = isClient ? tickets.filter((t) => t.clientId === clientId || deviceIds.has(t.deviceId)) : tickets;
+  const scopedPms = isClient ? pms.filter((p) => deviceIds.has(p.deviceId)) : pms;
+  const scopedCalibrations = isClient ? calibrations.filter((c) => deviceIds.has(c.deviceId)) : calibrations;
+  const scopedClients = isClient ? clients.filter((c) => c.id === clientId) : clients;
+
   return {
     users: user.role === "Admin" ? listUsers() : [],
+    clients: scopedClients,
     sites: listEntities(entityConfigs.sites),
-    devices: listEntities(entityConfigs.devices),
-    workOrders: listEntities(entityConfigs.workOrders),
-    pms: listEntities(entityConfigs.pms),
-    calibrations: listEntities(entityConfigs.calibrations),
-    parts: listEntities(entityConfigs.parts),
-    vendors: listEntities(entityConfigs.vendors),
-    contracts: listEntities(entityConfigs.contracts),
-    tickets: listEntities(entityConfigs.tickets),
-    team: listEntities(entityConfigs.team),
-    compliance: listEntities(entityConfigs.compliance),
-    audit: listAudit(1000),
+    devices: scopedDevices,
+    workOrders: scopedWorkOrders,
+    pms: scopedPms,
+    calibrations: scopedCalibrations,
+    parts: isClient ? [] : listEntities(entityConfigs.parts),
+    vendors: isClient ? [] : listEntities(entityConfigs.vendors),
+    contracts: isClient ? [] : listEntities(entityConfigs.contracts),
+    tickets: scopedTickets,
+    team: isClient ? [] : listEntities(entityConfigs.team),
+    compliance: isClient ? [] : listEntities(entityConfigs.compliance),
+    audit: isClient ? [] : listAudit(150),
     notifications: listNotifications(user.id),
     settings: getSettings(user.id)
   };

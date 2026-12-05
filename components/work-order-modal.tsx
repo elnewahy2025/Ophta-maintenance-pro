@@ -24,7 +24,7 @@ export function WorkOrderModal({ open, onClose, device, onCreated }: {
   const [dueAt, setDueAt] = useState(d(3));
   const [slaHours, setSlaHours] = useState(48);
   const [description, setDescription] = useState("");
-  const [checklist, setChecklist] = useState("Reproduce and confirm fault\nIdentify root cause\nRepair and verify\nClinical sign-off");
+  const [checklist, setChecklist] = useState("Reproduce and confirm fault\nIdentify root cause\nRepair and verify\nService sign-off");
 
   const selectedDevice = useMemo(() => state.devices.find((item) => item.id === deviceId), [state.devices, deviceId]);
 
@@ -38,7 +38,7 @@ export function WorkOrderModal({ open, onClose, device, onCreated }: {
     setDueAt(d(3));
     setSlaHours(48);
     setDescription("");
-    setChecklist("Reproduce and confirm fault\nIdentify root cause\nRepair and verify\nClinical sign-off");
+    setChecklist("Reproduce and confirm fault\nIdentify root cause\nRepair and verify\nService sign-off");
   }, [open, device, state.devices, state.team]);
 
   const submit = async (event: React.FormEvent) => {
@@ -83,7 +83,7 @@ export function WorkOrderModal({ open, onClose, device, onCreated }: {
     >
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Work order title" required className="sm:col-span-2">
-          <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. OCT reference arm signal drift" />
+          <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Compressor pressure fluctuation" />
         </Field>
         <Field label="Type">
           <Select value={type} onChange={(event) => setType(event.target.value as WOType)}>
@@ -114,7 +114,7 @@ export function WorkOrderModal({ open, onClose, device, onCreated }: {
           <Input type="number" min={1} value={slaHours} onChange={(event) => setSlaHours(Number(event.target.value))} />
         </Field>
         <Field label="Description" className="sm:col-span-2">
-          <Textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What was observed, by whom, and any clinical impact…" />
+          <Textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What was observed, by whom, and any service impact…" />
         </Field>
         <Field label="Checklist (one item per line)" className="sm:col-span-2" hint="Technicians will tick these off during execution.">
           <Textarea value={checklist} onChange={(event) => setChecklist(event.target.value)} className="min-h-[110px] font-mono text-[12px]" />

@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { vendorMap } from "@/lib/selectors";
 import type { Part } from "@/lib/types";
-import { cn, downloadCsv, money } from "@/lib/utils";
+import { cn, downloadCsv, money , downloadPdf } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { HBar } from "@/components/charts";
 
-const CATEGORIES = ["Imaging", "Laser", "Surgical", "Refraction", "Ultrasound", "Consumable", "Preventive", "Calibration", "Tools"];
+const CATEGORIES = ["Mechanical", "Compressor", "Pump", "HVAC", "Electrical", "Conveyor", "Robotics", "Instrumentation", "Boiler", "Consumable", "Preventive", "Calibration", "Tools"];
 
 function PartModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { state, addPart, notify, canWrite } = useStore();
@@ -37,8 +37,8 @@ function PartModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Modal open={open} onClose={onClose} title="Add spare part" subtitle="Stock items are linked to suppliers, reorder points, and asset work orders." size="lg"
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon="plus" onClick={submit}>Add part</Button></>}>
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Part name" required className="sm:col-span-2"><Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. OCT reference arm assembly" /></Field>
-        <Field label="SKU" required><Input value={sku} onChange={(event) => setSku(event.target.value)} placeholder="ZEI-OCT-REF-02" /></Field>
+        <Field label="Part name" required className="sm:col-span-2"><Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Compressor valve rebuild kit" /></Field>
+        <Field label="SKU" required><Input value={sku} onChange={(event) => setSku(event.target.value)} placeholder="ATL-CMP-VLV-02" /></Field>
         <Field label="Category"><Select value={category} onChange={(event) => setCategory(event.target.value)}>{CATEGORIES.map((item) => <option key={item}>{item}</option>)}</Select></Field>
         <Field label="On hand"><Input type="number" min={0} value={stock} onChange={(event) => setStock(Number(event.target.value))} /></Field>
         <Field label="Reorder point"><Input type="number" min={0} value={min} onChange={(event) => setMin(Number(event.target.value))} /></Field>
@@ -86,7 +86,7 @@ export default function InventoryPage() {
   }, [state.parts, query, category, supplier, filter]);
 
   const exportCsv = () => {
-    downloadCsv("irisops-inventory.csv",
+    downloadCsv("optra-inventory.csv",
       ["SKU", "Name", "Category", "On hand", "Reorder point", "Reorder qty", "Unit", "Unit cost", "Stock value", "Location", "Supplier"],
       filtered.map((part) => [part.sku, part.name, part.category, part.stock, part.min, part.reorderQty, part.unit, part.unitCost, part.stock * part.unitCost, part.location, vendors.get(part.supplierId)?.name ?? ""])
     );
@@ -109,7 +109,7 @@ export default function InventoryPage() {
         eyebrow="Supply chain"
         title="Spare Parts & Inventory"
         description="Stock levels, reorder points, supplier lead times, and parts consumption linked directly to maintenance work orders."
-        actions={<><Button icon="download" onClick={exportCsv}>Export</Button><Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Add part</Button></>}
+        actions={<><Button variant="secondary" onClick={async ()=>{ try{ await downloadPdf("inventory","inventory-report.pdf"); notify("PDF downloaded","success"); }catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}><Icon name="download" size={14}/> PDF</Button><Button icon="download" onClick={exportCsv}>Export CSV</Button><Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Add part</Button></>}
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">

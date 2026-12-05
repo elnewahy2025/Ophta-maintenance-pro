@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { deviceMap } from "@/lib/selectors";
 import type { ComplianceDoc } from "@/lib/types";
-import { cn, d, daysUntil, downloadCsv, dueLabel, fmtDate } from "@/lib/utils";
+import { cn, d, daysUntil, downloadCsv, dueLabel, fmtDate , downloadPdf } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select, Tabs, Textarea } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { RingGauge } from "@/components/charts";
@@ -128,7 +128,7 @@ export default function CompliancePage() {
   }, [docs, query, category, status, devices]);
 
   const exportCsv = () => {
-    downloadCsv("irisops-compliance-register.csv",
+    downloadCsv("optra-compliance-register.csv",
       ["ID", "Name", "Category", "Standard", "Owner", "Version", "Expiry", "Status", "Linked device"],
       filtered.map((doc) => [doc.id, doc.name, doc.category, doc.standard, doc.owner, doc.version, doc.expiry ?? "N/A", doc.status, doc.linkedDeviceId ? devices.get(doc.linkedDeviceId)?.tag ?? doc.linkedDeviceId : ""])
     );
@@ -159,7 +159,7 @@ export default function CompliancePage() {
         eyebrow="Quality management"
         title="Compliance & Governance"
         description="Regulatory evidence, CAPA lifecycle, field safety notices, and training currency — one audit-ready register for ISO 13485 and Joint Commission surveys."
-        actions={<><Button icon="download" onClick={exportCsv}>Export register</Button><Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Add document</Button></>}
+        actions={<><Button variant="secondary" onClick={async ()=>{ try{ await downloadPdf("compliance","compliance-report.pdf"); notify("PDF downloaded","success"); }catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}><Icon name="download" size={14}/> PDF</Button><Button icon="download" onClick={exportCsv}>Export CSV</Button><Button variant="primary" icon="plus" onClick={() => setModalOpen(true)} disabled={!canWrite}>Add document</Button></>}
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">

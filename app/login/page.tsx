@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage() {
   if (countUsers() === 0) redirect("/setup");
   const session = await getSessionFromCookies();
-  if (session) redirect("/");
+  if (session) redirect(session.user.role === "Client" ? "/portal" : "/");
   return <LoginForm />;
 }

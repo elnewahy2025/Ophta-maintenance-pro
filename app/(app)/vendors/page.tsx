@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { vendorMap } from "@/lib/selectors";
 import type { Contract, Vendor } from "@/lib/types";
-import { cn, d, daysUntil, downloadCsv, dueLabel, fmtDate, money } from "@/lib/utils";
+import { cn, d, daysUntil, downloadCsv, dueLabel, fmtDate, money , downloadPdf } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, Input, Modal, PageHeader, Progress, SearchInput, Select, Tabs } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { HBar } from "@/components/charts";
@@ -143,7 +143,7 @@ export default function VendorsPage() {
   }, [state.contracts, query, contractFilter, vendors]);
 
   const exportCsv = () => {
-    downloadCsv("irisops-vendors-contracts.csv",
+    downloadCsv("optra-vendors-contracts.csv",
       ["Contract", "Title", "Vendor", "Type", "Start", "End", "Value", "SLA hours", "Coverage", "Status"],
       filteredContracts.map((contract) => {
         const vendor = vendors.get(contract.vendorId);
@@ -177,7 +177,7 @@ export default function VendorsPage() {
         eyebrow="Supply network"
         title="Vendors & Contracts"
         description="OEM relationships, AMC coverage, warranty terms, and vendor performance — connected to the assets and work orders they support."
-        actions={<><Button icon="download" onClick={exportCsv}>Export register</Button><Button variant="primary" icon="plus" onClick={() => setContractModal(true)} disabled={!canWrite}>New contract</Button></>}
+        actions={<><Button variant="secondary" onClick={async ()=>{ try{ await downloadPdf("vendors","vendors-report.pdf"); notify("PDF downloaded","success"); }catch(e:any){ notify(e?.message||"Could not generate PDF","error"); } }}><Icon name="download" size={14}/> PDF</Button><Button icon="download" onClick={exportCsv}>Export CSV</Button><Button variant="primary" icon="plus" onClick={() => setContractModal(true)} disabled={!canWrite}>New contract</Button></>}
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">

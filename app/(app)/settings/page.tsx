@@ -57,9 +57,67 @@ function StatRow({ label, value, tone }: { label: string; value: string; tone?: 
   );
 }
 
+
+function ClientManager() {
+  const { state, currentUser, addClient, updateClient, deleteClient, notify } = useStore();
+  const [form, setForm] = useState({ name: "", contactName: "", email: "", phone: "", address: "", notes: "" });
+  const [editing, setEditing] = useState<string | null>(null);
+  if (currentUser.role !== "Admin") {
+    return (
+      <div className="rounded-lg border border-line bg-raised/40 px-4 py-3 text-[12px] text-muted">
+        Only workspace administrators can create or edit client accounts.
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="Company name"><Input value={form.name} onChange={(e)=>setForm(f=>({...f,name:e.target.value}))} placeholder="Acme Manufacturing" /></Field>
+        <Field label="Contact name"><Input value={form.contactName} onChange={(e)=>setForm(f=>({...f,contactName:e.target.value}))} placeholder="Jane Smith" /></Field>
+        <Field label="Email"><Input value={form.email} onChange={(e)=>setForm(f=>({...f,email:e.target.value}))} placeholder="contact@acme.com" /></Field>
+        <Field label="Phone"><Input value={form.phone} onChange={(e)=>setForm(f=>({...f,phone:e.target.value}))} placeholder="+1..." /></Field>
+        <Field label="Address"><Input value={form.address} onChange={(e)=>setForm(f=>({...f,address:e.target.value}))} placeholder="Address" /></Field>
+        <Field label="Notes"><Input value={form.notes} onChange={(e)=>setForm(f=>({...f,notes:e.target.value}))} placeholder="Notes" /></Field>
+      </div>
+      <div className="flex gap-2">
+        <Button variant="primary" onClick={async()=>{
+          if(!form.name.trim()){ notify("Company name is required","error"); return; }
+          try {
+            if(editing){ await updateClient(editing, form); notify("Client updated","success"); }
+            else { await addClient(form); notify("Client created","success"); }
+            setForm({name:"",contactName:"",email:"",phone:"",address:"",notes:""}); setEditing(null);
+          } catch(e:any){ notify(e?.message||"Could not save client","error"); }
+        }}>{editing?"Update client":"Add client"}</Button>
+        {editing && <Button onClick={()=>{ setEditing(null); setForm({name:"",contactName:"",email:"",phone:"",address:"",notes:""}); }}>Cancel</Button>}
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-slate-200">
+        <table className="min-w-full text-sm">
+          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Company</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Phone</th><th className="px-4 py-3">Actions</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {state.clients.map((c)=> (
+              <tr key={c.id} className="hover:bg-slate-50">
+                <td className="px-4 py-3 font-medium text-slate-900">{c.name}</td>
+                <td className="px-4 py-3 text-slate-600">{c.contactName || "—"}</td>
+                <td className="px-4 py-3 text-slate-600">{c.email || "—"}</td>
+                <td className="px-4 py-3 text-slate-600">{c.phone || "—"}</td>
+                <td className="px-4 py-3"><div className="flex gap-2">
+                  <button className="text-xs font-medium text-slate-700 hover:underline" onClick={()=>{ setEditing(c.id); setForm({name:c.name,contactName:c.contactName,email:c.email,phone:c.phone,address:c.address,notes:c.notes}); }}>Edit</button>
+                  <button className="text-xs font-medium text-rose-700 hover:underline" onClick={async()=>{ if(!confirm("Delete this client?")) return; try{ await deleteClient(c.id); notify("Client deleted","success"); } catch(e:any){ notify(e?.message||"Could not delete","error"); } }}>Delete</button>
+                </div></td>
+              </tr>
+            ))}
+            {state.clients.length===0 && <tr><td className="px-4 py-8 text-sm text-slate-500" colSpan={5}>No clients yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 export default function SettingsPage() {
-  const { state, updateSettings, canAdmin, canManage, notify, resetDemo, currentUser } = useStore();
+  const { state, updateSettings, canAdmin, canManage, notify, resetDemo, currentUser, addClient, updateClient, deleteClient } = useStore();
   const [tab, setTab] = useState("general");
+  const [clientForm, setClientForm] = useState({ name: "", contactName: "", email: "", phone: "", address: "", notes: "" });
+  const [editingClient, setEditingClient] = useState<string | null>(null);
   const settings = state.settings;
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => {
@@ -77,7 +135,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Workspace administration"
         title="Settings"
-        description="Organization profile, user access, clinical sites, alert preferences, SLA targets, and server data controls."
+        description="Organization profile, user access, siteal sites, alert preferences, SLA targets, and server data controls."
         actions={<><Button icon="download" onClick={exportBackup} disabled={!canAdmin}>Export backup</Button><Badge tone="good" dot>Changes save automatically</Badge></>}
       />
 
@@ -139,7 +197,7 @@ export default function SettingsPage() {
                     <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Theme</div>
                     <div className="grid grid-cols-2 gap-3 sm:max-w-md">
                       {[
-                        { id: "light" as const, label: "Light", detail: "Bright clinical workspace", icon: "sun" as IconName },
+                        { id: "light" as const, label: "Light", detail: "Bright siteal workspace", icon: "sun" as IconName },
                         { id: "dark" as const, label: "Dark", detail: "Low-light reading room", icon: "moon" as IconName }
                       ].map((option) => (
                         <button key={option.id} onClick={() => set("theme", option.id)} className={cn("rounded-xl border p-3 text-left transition", settings.theme === option.id ? "border-brand bg-brand-50/60 dark:border-brand-500/40 dark:bg-brand-500/[0.08]" : "border-line hover:bg-raised/60")}>
@@ -215,7 +273,7 @@ export default function SettingsPage() {
               </Card>
 
               <Card>
-                <CardHeader title="Clinical sites" subtitle="Inventory locations and service coverage" action={<Badge tone="neutral">{state.sites.length} sites</Badge>} />
+                <CardHeader title="Siteal sites" subtitle="Inventory locations and service coverage" action={<Badge tone="neutral">{state.sites.length} sites</Badge>} />
                 <div className="divide-y divide-line/70">
                   {state.sites.map((site) => {
                     const devices = state.devices.filter((device) => device.siteId === site.id);
@@ -281,8 +339,8 @@ export default function SettingsPage() {
                 <div className="space-y-3 px-5 py-4">
                   {[
                     { step: "1", role: "Assigned technician", window: "0 min", tone: "info" as const },
-                    { step: "2", role: "Biomedical manager", window: "30 min", tone: "warn" as const },
-                    { step: "3", role: "Director of clinical engineering", window: "2 hours", tone: "danger" as const }
+                    { step: "2", role: "Maintenance manager", window: "30 min", tone: "warn" as const },
+                    { step: "3", role: "Director of siteal engineering", window: "2 hours", tone: "danger" as const }
                   ].map((item) => (
                     <div key={item.step} className="flex items-center gap-3">
                       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-raised text-[10px] font-bold text-muted">{item.step}</span>
@@ -305,7 +363,7 @@ export default function SettingsPage() {
                 <CardHeader title="Workflow rules" subtitle="Automation applied to new and updated records" />
                 <div className="divide-y divide-line/70 px-5">
                   <Toggle checked={settings.autoAssign} onChange={(value) => set("autoAssign", value)} label="Auto-assign critical faults" detail="Route new critical reports to the next available technician with matching specialty." />
-                  <Toggle checked={settings.requireSignoff} onChange={(value) => set("requireSignoff", value)} label="Require electronic sign-off to complete" detail="Block work order closure until a named clinician or biomedical lead signs." />
+                  <Toggle checked={settings.requireSignoff} onChange={(value) => set("requireSignoff", value)} label="Require electronic sign-off to complete" detail="Block work order closure until a named site lead or maintenance lead signs." />
                 </div>
               </Card>
 
@@ -358,13 +416,14 @@ export default function SettingsPage() {
           {tab === "access" && (
             <>
               <Card>
-                <CardHeader title="Role model" subtitle="Four server-enforced roles control write and administration access" action={<Badge tone="purple">{currentUser.role} active</Badge>} />
-                <div className="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
+                <CardHeader title="Role model" subtitle="Five server-enforced roles control write and administration access" action={<Badge tone="purple">{currentUser.role} active</Badge>} />
+                <div className="grid grid-cols-1 gap-3 px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
                   {[
                     { role: "Admin" as Role, detail: "Full control including users, settings, and data operations.", icon: "shieldCheck" as IconName },
                     { role: "Manager" as Role, detail: "Manage records, teams, vendors, compliance, and settings.", icon: "shield" as IconName },
                     { role: "Technician" as Role, detail: "Execute work orders, faults, calibrations, and stock moves.", icon: "wrench" as IconName },
-                    { role: "Viewer" as Role, detail: "Read-only access to dashboards, reports, and records.", icon: "eye" as IconName }
+                    { role: "Viewer" as Role, detail: "Read-only access to dashboards, reports, and records.", icon: "eye" as IconName },
+                    { role: "Client" as Role, detail: "Read-only customer portal scoped to their own equipment.", icon: "users" as IconName }
                   ].map((item) => (
                     <div key={item.role} className={cn("rounded-xl border p-3 text-left transition", currentUser.role === item.role ? "border-brand bg-brand-50/50 dark:border-brand-500/40 dark:bg-brand-500/[0.08]" : "border-line")}>
                       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-raised text-muted"><Icon name={item.icon} size={15} /></span>
@@ -375,7 +434,14 @@ export default function SettingsPage() {
                 </div>
               </Card>
 
-              <UserAdmin />
+              
+      <Card>
+        <CardHeader title="Client accounts" subtitle="Companies that can sign in to the read-only portal. Assign a user the Client role and link them to a client." />
+        <div className="p-5 space-y-4">
+          <ClientManager />
+        </div>
+      </Card>
+<UserAdmin />
 
               <Card>
                 <CardHeader title="Permission matrix" subtitle="Effective access by role" />

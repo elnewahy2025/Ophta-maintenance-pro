@@ -32,7 +32,7 @@ const searchPages = [
   { name: "Dashboard", href: "/", icon: "grid" as IconName, hint: "Overview and KPIs" },
   { name: "Work Orders", href: "/work-orders", icon: "wrench" as IconName, hint: "Corrective and preventive jobs" },
   { name: "Preventive Maintenance", href: "/preventive", icon: "calendar" as IconName, hint: "PM schedules and compliance" },
-  { name: "Fault Reports", href: "/faults", icon: "alert" as IconName, hint: "Clinical fault intake" },
+  { name: "Fault Reports", href: "/faults", icon: "alert" as IconName, hint: "Service fault intake" },
   { name: "Asset Registry", href: "/assets", icon: "monitor" as IconName, hint: "Devices, warranties and lifecycle" },
   { name: "Calibration", href: "/calibration", icon: "target" as IconName, hint: "Certificates and traceability" },
   { name: "Spare Parts", href: "/inventory", icon: "box" as IconName, hint: "Stock, reorder points and POs" },
@@ -116,8 +116,8 @@ function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate
       <div className="flex h-[68px] items-center gap-2.5 px-5">
         <LogoMark size={32} />
         <div className="leading-none">
-          <div className="text-[16px] font-semibold tracking-[-0.02em] text-white">IrisOps</div>
-          <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[#6E7F98]">Ophthalmic CMMS</div>
+          <div className="text-[16px] font-semibold tracking-[-0.02em] text-white">Optra Maintenance</div>
+          <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[#6E7F98]">equipment CMMS</div>
         </div>
       </div>
 
@@ -347,7 +347,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const segments = pathname.split("/").filter(Boolean);
   const base = segments[0] ?? "";
-  let title = pageTitles[base] ?? "IrisOps";
+  let title = pageTitles[base] ?? "Optra Maintenance";
   if (base === "assets" && segments[1]) {
     const device = state.devices.find((item) => item.id === segments[1]);
     title = device ? device.tag : "Asset";
@@ -363,7 +363,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-canvas">
         <div className="flex flex-col items-center gap-4">
           <LogoMark size={44} />
-          <div className="text-[13px] font-semibold text-ink">IrisOps</div>
+          <div className="text-[13px] font-semibold text-ink">Optra Maintenance</div>
           <div className="h-1 w-36 overflow-hidden rounded-full bg-line">
             <div className="h-full w-1/2 animate-pulse rounded-full bg-brand" />
           </div>
