@@ -52,7 +52,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
               <div className="lg:hidden"><LogoMark size={32} /></div>
               <div>
                 <div className="text-sm font-semibold text-slate-900">{client?.name || "Client portal"}</div>
-                <div className="text-xs text-slate-500">Read-only service view</div>
+                <div className="text-xs text-slate-500">Submit and track service requests</div>
               </div>
             </div>
             <div className="flex items-center gap-3">

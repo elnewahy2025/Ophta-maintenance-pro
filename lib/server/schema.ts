@@ -4,6 +4,21 @@ export const roleSchema = z.enum(["Admin", "Manager", "Technician", "Viewer", "C
 
 const text = (max = 500) => z.string().trim().min(1).max(max);
 const optionalText = (max = 500) => z.string().trim().max(max).default("");
+
+/**
+ * Builds an update schema from a create shape. Defaults are stripped first so a
+ * partial patch never fills in fields the client did not send and blank them.
+ */
+function patchSchema<T extends z.ZodRawShape>(shape: T) {
+  const stripped = Object.fromEntries(
+    Object.entries(shape).map(([key, schema]) => [
+      key,
+      schema instanceof z.ZodDefault ? schema.removeDefault() : schema
+    ])
+  ) as T;
+  return z.object(stripped).partial().strict();
+}
+
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a YYYY-MM-DD date");
 const timestamp = z.string().datetime({ offset: true });
 const money = z.number().finite().min(0).max(1_000_000_000);
@@ -60,13 +75,10 @@ export const workOrderCreateSchema = z
   })
   .strict();
 
-export const workOrderUpdateSchema = z
-  .object({
-    ...workOrderBase,
-    completedAt: timestamp.nullish()
-  })
-  .partial()
-  .strict();
+export const workOrderUpdateSchema = patchSchema({
+  ...workOrderBase,
+  completedAt: timestamp.nullish()
+});
 
 export const deviceCreateSchema = z
   .object({
@@ -94,7 +106,7 @@ export const deviceCreateSchema = z
   })
   .strict();
 
-export const deviceUpdateSchema = deviceCreateSchema.partial().strict();
+export const deviceUpdateSchema = patchSchema(deviceCreateSchema.shape);
 
 const pmBase = {
   deviceId: text(40),
@@ -110,7 +122,7 @@ const pmBase = {
 };
 
 export const pmCreateSchema = z.object(pmBase).strict();
-export const pmUpdateSchema = z.object(pmBase).partial().strict();
+export const pmUpdateSchema = patchSchema(pmBase);
 
 export const calibrationCreateSchema = z
   .object({
@@ -140,20 +152,76 @@ export const partCreateSchema = z
   })
   .strict();
 
+const ticketPhotoSchema = z
+  .object({
+    filename: text(200),
+    mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
+    size: z.number().int().min(1).max(4_000_000),
+    dataUrl: z.string().max(6_000_000)
+  })
+  .strict();
+
 const ticketBase = {
-  deviceId: text(40),
+  deviceId: z.string().trim().max(40).nullish(),
   reportedBy: text(120),
-  issue: text(4000),
+  title: optionalText(200),
+  category: z
+    .enum([
+      "Mechanical",
+      "Electrical",
+      "HVAC",
+      "Plumbing",
+      "Hydraulic",
+      "Controls",
+      "Safety",
+      "Other"
+    ])
+    .optional(),
+  equipmentName: optionalText(200),
+  assetTag: optionalText(120),
+  location: optionalText(200),
+  contactName: optionalText(120),
+  contactPhone: optionalText(60),
+  contactEmail: optionalText(200),
+  preferredVisit: optionalText(200),
+  startedAt: optionalText(40),
+  issue: text(8000),
   severity: z.enum(["Critical", "High", "Medium", "Low"]),
-  status: z.enum(["New", "Triaged", "Converted", "Closed"]),
+  status: z
+    .enum([
+      "New",
+      "Acknowledged",
+      "Triaged",
+      "In Progress",
+      "Resolved",
+      "Converted",
+      "Closed"
+    ])
+    .optional(),
   workOrderId: z.string().trim().max(40).nullish(),
-  clientId: z.string().trim().max(40).nullish()
+  clientId: z.string().trim().max(40).nullish(),
+  downtimeImpact: optionalText(2000),
+  safetyNotes: optionalText(2000),
+  accessNotes: optionalText(2000),
+  assigneeId: z.string().trim().max(40).nullish(),
+  reporterUserId: z.string().trim().max(60).nullish()
 };
 
 export const ticketCreateSchema = z
-  .object({ ...ticketBase, createdAt: timestamp.optional() })
+  .object({
+    ...ticketBase,
+    createdAt: timestamp.optional(),
+    photos: z.array(ticketPhotoSchema).max(5).default([])
+  })
   .strict();
-export const ticketUpdateSchema = z.object(ticketBase).partial().strict();
+export const ticketUpdateSchema = patchSchema(ticketBase);
+
+export const ticketMessageSchema = z
+  .object({
+    body: text(4000),
+    visibility: z.enum(["client", "internal"]).default("client")
+  })
+  .strict();
 
 const complianceBase = {
   name: text(200),
@@ -167,7 +235,7 @@ const complianceBase = {
 };
 
 export const complianceCreateSchema = z.object(complianceBase).strict();
-export const complianceUpdateSchema = z.object(complianceBase).partial().strict();
+export const complianceUpdateSchema = patchSchema(complianceBase);
 
 const vendorBase = {
   name: text(160),
@@ -181,7 +249,7 @@ const vendorBase = {
 };
 
 export const vendorCreateSchema = z.object(vendorBase).strict();
-export const vendorUpdateSchema = z.object(vendorBase).partial().strict();
+export const vendorUpdateSchema = patchSchema(vendorBase);
 
 const contractBase = {
   vendorId: text(40),
@@ -196,7 +264,7 @@ const contractBase = {
 };
 
 export const contractCreateSchema = z.object(contractBase).strict();
-export const contractUpdateSchema = z.object(contractBase).partial().strict();
+export const contractUpdateSchema = patchSchema(contractBase);
 
 const teamBase = {
   name: text(120),
@@ -215,7 +283,7 @@ const teamBase = {
 };
 
 export const teamCreateSchema = z.object(teamBase).strict();
-export const teamUpdateSchema = z.object(teamBase).partial().strict();
+export const teamUpdateSchema = patchSchema(teamBase);
 
 export const settingsPatchSchema = z
   .object({
@@ -239,7 +307,8 @@ export const settingsPatchSchema = z
     slaMedium: z.number().finite().min(1).max(8760),
     slaLow: z.number().finite().min(1).max(8760),
     defaultWorkOrderView: z.enum(["list", "board"]),
-    currency: z.enum(["USD", "CAD", "GBP", "EUR"])
+    currency: z.enum(["USD", "CAD", "GBP", "EUR"]),
+    simpleMode: z.boolean()
   })
   .partial()
   .strict();
@@ -259,6 +328,16 @@ export const loginSchema = z
     email: emailSchema,
     password: z.string().min(1).max(200),
     remember: z.boolean().optional().default(false)
+  })
+  .strict();
+
+export const signupSchema = z
+  .object({
+    company: text(200),
+    name: text(120),
+    email: emailSchema,
+    phone: z.string().trim().max(60).optional().default(""),
+    password: passwordSchema
   })
   .strict();
 
@@ -292,6 +371,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ ...commandBase, type: z.literal("part.receiveStock"), id: idSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("ticket.create"), payload: ticketCreateSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("ticket.update"), id: idSchema, patch: ticketUpdateSchema }).strict(),
+  z.object({ ...commandBase, type: z.literal("ticket.message"), id: idSchema, message: ticketMessageSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("ticket.convert"), id: idSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("compliance.create"), payload: complianceCreateSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("compliance.update"), id: idSchema, patch: complianceUpdateSchema }).strict(),
@@ -324,6 +404,7 @@ export type PMCreateInput = z.infer<typeof pmCreateSchema>;
 export type CalibrationCreateInput = z.infer<typeof calibrationCreateSchema>;
 export type PartCreateInput = z.infer<typeof partCreateSchema>;
 export type TicketCreateInput = z.infer<typeof ticketCreateSchema>;
+export type TicketMessageInput = z.infer<typeof ticketMessageSchema>;
 export type ComplianceCreateInput = z.infer<typeof complianceCreateSchema>;
 export type VendorCreateInput = z.infer<typeof vendorCreateSchema>;
 export type ContractCreateInput = z.infer<typeof contractCreateSchema>;

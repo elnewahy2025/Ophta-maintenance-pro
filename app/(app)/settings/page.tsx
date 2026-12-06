@@ -191,6 +191,26 @@ export default function SettingsPage() {
           {tab === "general" && (
             <>
               <Card>
+                <CardHeader
+                  title="Workspace mode"
+                  subtitle="Choose how much of the maintenance suite is shown in navigation"
+                  action={<Badge tone={settings.simpleMode ? "info" : "neutral"}>{settings.simpleMode ? "Simple" : "Full"}</Badge>}
+                />
+                <div className="px-5 py-2">
+                  <Toggle
+                    checked={settings.simpleMode}
+                    onChange={(value) => set("simpleMode", value)}
+                    label="Simple service-ticket mode"
+                    detail="Keeps Dashboard, Service Tickets, Work Orders, Assets, Team and Settings in the menu. Preventive maintenance, fault intake, calibration, inventory, vendors, compliance, audit and reports stay fully available but are hidden from navigation until you switch this off."
+                  />
+                  <div className="rounded-xl border border-line bg-raised/40 px-3 py-2.5 text-[10.5px] leading-relaxed text-muted">
+                    Nothing is deleted when simple mode is on. The hidden modules keep all of their data and can be brought back at any time by turning this switch off.
+                    {canManage ? " The setting is saved for the whole workspace." : " Ask a manager or administrator to change this setting."}
+                  </div>
+                </div>
+              </Card>
+
+              <Card>
                 <CardHeader title="Appearance" subtitle="Theme and density preferences for this workspace" />
                 <div className="space-y-5 px-5 py-4">
                   <div>

@@ -75,6 +75,15 @@ test("commands enforce roles, persist records, and append to the audit chain", a
   closeDb();
 });
 
+test("partial update schemas never inject create-time defaults", async () => {
+  const { ticketUpdateSchema, deviceUpdateSchema, pmUpdateSchema } = await import("../lib/server/schema");
+
+  assert.deepEqual(ticketUpdateSchema.parse({ assigneeId: "TM-02" }), { assigneeId: "TM-02" });
+  assert.deepEqual(ticketUpdateSchema.parse({ status: "Acknowledged" }), { status: "Acknowledged" });
+  assert.deepEqual(deviceUpdateSchema.parse({ status: "Fault" }), { status: "Fault" });
+  assert.deepEqual(pmUpdateSchema.parse({ active: false }), { active: false });
+});
+
 test("viewers cannot delete work orders and admins can manage users", async () => {
   const { executeCommand } = await import("../lib/server/commands");
   const { commandSchema } = await import("../lib/server/schema");

@@ -92,7 +92,7 @@ export default function FaultsPage() {
 
   const scoped = useMemo(() => state.tickets.filter((ticket) => {
     if (siteId === "all") return true;
-    return devices.get(ticket.deviceId)?.siteId === siteId;
+    return devices.get(ticket.deviceId ?? "")?.siteId === siteId;
   }), [state.tickets, devices, siteId]);
 
   const open = scoped.filter((ticket) => ticket.status === "New" || ticket.status === "Triaged");
@@ -103,7 +103,7 @@ export default function FaultsPage() {
   const filtered = useMemo(() => {
     const text = query.trim().toLowerCase();
     return scoped.filter((ticket) => {
-      const device = devices.get(ticket.deviceId);
+      const device = devices.get(ticket.deviceId ?? "");
       const matchText = !text || `${ticket.id} ${ticket.issue} ${ticket.reportedBy} ${device?.name ?? ""} ${device?.tag ?? ""}`.toLowerCase().includes(text);
       const matchSeverity = severity === "all" || ticket.severity === severity;
       const matchStatus = status === "all" || ticket.status === status;
@@ -115,7 +115,7 @@ export default function FaultsPage() {
     downloadCsv("optra-fault-reports.csv",
       ["Ticket", "Device", "Tag", "Site", "Reported by", "Created", "Issue", "Severity", "Status", "Work order"],
       filtered.map((ticket) => {
-        const device = devices.get(ticket.deviceId);
+        const device = devices.get(ticket.deviceId ?? "");
         return [ticket.id, device?.name ?? "", device?.tag ?? "", sites.get(device?.siteId ?? "")?.short ?? "", ticket.reportedBy, ticket.createdAt, ticket.issue, ticket.severity, ticket.status, ticket.workOrderId ?? ""];
       })
     );
@@ -183,7 +183,7 @@ export default function FaultsPage() {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-400/15 dark:text-rose-300"><Icon name="alert" size={17} /></span>
           <div className="min-w-0 flex-1">
             <div className="text-[12px] font-semibold text-ink">{critical.length} critical fault{critical.length === 1 ? "" : "s"} require immediate dispatch</div>
-            <div className="text-[10.5px] text-muted">{critical.map((ticket) => `${ticket.id} · ${devices.get(ticket.deviceId)?.tag}`).join(" · ")}</div>
+            <div className="text-[10.5px] text-muted">{critical.map((ticket) => `${ticket.id} · ${devices.get(ticket.deviceId ?? "")?.tag}`).join(" · ")}</div>
           </div>
           <Button size="sm" variant="danger" icon="zap" onClick={() => dispatch(critical[0])} disabled={!canWrite}>Dispatch first</Button>
         </div>
@@ -233,7 +233,7 @@ export default function FaultsPage() {
                 </thead>
                 <tbody>
                   {filtered.map((ticket) => {
-                    const device = devices.get(ticket.deviceId);
+                    const device = devices.get(ticket.deviceId ?? "");
                     return (
                       <tr key={ticket.id} className="group border-b border-line/70 last:border-0 hover:bg-raised/50">
                         <td className="px-5 py-3">
@@ -243,7 +243,7 @@ export default function FaultsPage() {
                           </button>
                         </td>
                         <td className="px-3 py-3">
-                          <Link href={`/assets/${ticket.deviceId}`} className="block text-[11px] font-medium text-ink hover:text-brand">{device?.name}</Link>
+                          <Link href={ticket.deviceId ? `/assets/${ticket.deviceId}` : "/assets"} className="block text-[11px] font-medium text-ink hover:text-brand">{device?.name}</Link>
                           <div className="text-[9.5px] text-muted">{device?.tag} · {sites.get(device?.siteId ?? "")?.short}</div>
                         </td>
                         <td className="px-3 py-3 text-[10.5px] text-muted">{ticket.reportedBy}</td>
@@ -286,7 +286,7 @@ export default function FaultsPage() {
                   </div>
                   <div className="space-y-2">
                     {tickets.map((ticket) => {
-                      const device = devices.get(ticket.deviceId);
+                      const device = devices.get(ticket.deviceId ?? "");
                       return (
                         <button key={ticket.id} onClick={() => setSelected(ticket)} className="w-full rounded-lg border border-line bg-surface p-2.5 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-pop">
                           <div className="flex items-center justify-between gap-2">
@@ -359,7 +359,7 @@ export default function FaultsPage() {
           <CardHeader title="Triage queue" subtitle="Newest open reports, highest severity first" action={<Badge tone={open.length > 0 ? "warn" : "good"}>{open.length} open</Badge>} />
           <div className="divide-y divide-line/70">
             {[...open].sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity)).slice(0, 5).map((ticket) => {
-              const device = devices.get(ticket.deviceId);
+              const device = devices.get(ticket.deviceId ?? "");
               return (
                 <div key={ticket.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", ticket.severity === "Critical" ? "bg-rose-50 text-rose-600 dark:bg-rose-400/10 dark:text-rose-300" : "bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300")}><Icon name="alert" size={15} /></span>
@@ -388,7 +388,7 @@ export default function FaultsPage() {
 
       <IntakeModal open={modalOpen} onClose={() => setModalOpen(false)} />
 
-      <Drawer open={!!selected} onClose={() => setSelected(null)} title={selected ? `${selected.id} · ${selected.severity} severity` : "Fault report"} subtitle={selected ? `${devices.get(selected.deviceId)?.name} · ${devices.get(selected.deviceId)?.tag}` : undefined}
+      <Drawer open={!!selected} onClose={() => setSelected(null)} title={selected ? `${selected.id} · ${selected.severity} severity` : "Fault report"} subtitle={selected ? `${devices.get(selected.deviceId ?? "")?.name} · ${devices.get(selected.deviceId ?? "")?.tag}` : undefined}
         footer={selected && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-1.5">
@@ -428,13 +428,13 @@ export default function FaultsPage() {
 
             <div>
               <div className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-muted">Device</div>
-              <Link href={`/assets/${selected.deviceId}`} className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-2.5 transition hover:bg-raised">
+              <Link href={selected.deviceId ? `/assets/${selected.deviceId}` : "/assets"} className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-2.5 transition hover:bg-raised">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-raised text-muted"><Icon name="monitor" size={15} /></span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[11.5px] font-semibold text-ink">{devices.get(selected.deviceId)?.name}</div>
-                  <div className="text-[9.5px] text-muted">{devices.get(selected.deviceId)?.tag} · {devices.get(selected.deviceId)?.department} · {sites.get(devices.get(selected.deviceId)?.siteId ?? "")?.short}</div>
+                  <div className="truncate text-[11.5px] font-semibold text-ink">{devices.get(selected.deviceId ?? "")?.name}</div>
+                  <div className="text-[9.5px] text-muted">{devices.get(selected.deviceId ?? "")?.tag} · {devices.get(selected.deviceId ?? "")?.department} · {sites.get(devices.get(selected.deviceId ?? "")?.siteId ?? "")?.short}</div>
                 </div>
-                <Badge tone={devices.get(selected.deviceId)?.status === "Operational" ? "good" : "danger"}>{devices.get(selected.deviceId)?.status}</Badge>
+                <Badge tone={devices.get(selected.deviceId ?? "")?.status === "Operational" ? "good" : "danger"}>{devices.get(selected.deviceId ?? "")?.status}</Badge>
               </Link>
             </div>
 

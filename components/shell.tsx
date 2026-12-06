@@ -14,6 +14,7 @@ type NavItem = { label: string; href: string; icon: IconName; badge?: number; ex
 const pageTitles: Record<string, string> = {
   "": "Dashboard",
   "work-orders": "Work Orders",
+  tickets: "Service Tickets",
   assets: "Asset Registry",
   preventive: "Preventive Maintenance",
   faults: "Fault Reports",
@@ -30,6 +31,7 @@ const pageTitles: Record<string, string> = {
 
 const searchPages = [
   { name: "Dashboard", href: "/", icon: "grid" as IconName, hint: "Overview and KPIs" },
+  { name: "Service Tickets", href: "/tickets", icon: "inbox" as IconName, hint: "Client requests, triage and replies" },
   { name: "Work Orders", href: "/work-orders", icon: "wrench" as IconName, hint: "Corrective and preventive jobs" },
   { name: "Preventive Maintenance", href: "/preventive", icon: "calendar" as IconName, hint: "PM schedules and compliance" },
   { name: "Fault Reports", href: "/faults", icon: "alert" as IconName, hint: "Service fault intake" },
@@ -43,6 +45,17 @@ const searchPages = [
   { name: "Reports & Analytics", href: "/reports", icon: "chart" as IconName, hint: "MTTR, uptime and spend" },
   { name: "Settings", href: "/settings", icon: "settings" as IconName, hint: "Roles, sites and alerts" }
 ];
+
+const SIMPLE_MODE_HIDDEN = new Set([
+  "/preventive",
+  "/faults",
+  "/calibration",
+  "/inventory",
+  "/vendors",
+  "/compliance",
+  "/audit",
+  "/reports"
+]);
 
 function NavLink({ item, active, onNavigate, badge }: { item: NavItem; active: boolean; onNavigate?: () => void; badge?: number }) {
   return (
@@ -68,7 +81,9 @@ function NavLink({ item, active, onNavigate, badge }: { item: NavItem; active: b
 
 function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
   const { state, currentUser, canAdmin, canManage } = useStore();
+  const simpleMode = state.settings.simpleMode;
   const openCount = state.workOrders.filter(isOpen).length;
+  const ticketCount = state.tickets.filter((ticket) => ticket.status === "New" || ticket.status === "Acknowledged").length;
   const overdueCount = state.pms.filter(isOverduePm).length;
   const lowStock = state.parts.filter((part) => part.stock < part.min).length;
   const expiring = state.compliance.filter((doc) => doc.status === "Expiring" || doc.status === "Expired").length;
@@ -80,34 +95,48 @@ function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate
       label: "Workspace",
       items: [
         { label: "Dashboard", href: "/", icon: "grid", exact: true },
+        { label: "Service Tickets", href: "/tickets", icon: "inbox", badge: ticketCount || undefined },
         { label: "Work Orders", href: "/work-orders", icon: "wrench", badge: openCount },
-        { label: "Preventive Maintenance", href: "/preventive", icon: "calendar", badge: overdueCount || undefined },
-        { label: "Fault Reports", href: "/faults", icon: "alert" },
+        ...(simpleMode
+          ? []
+          : ([
+              { label: "Preventive Maintenance", href: "/preventive", icon: "calendar", badge: overdueCount || undefined },
+              { label: "Fault Reports", href: "/faults", icon: "alert" }
+            ] satisfies NavItem[])),
         { label: "Assets", href: "/assets", icon: "monitor" }
       ]
     },
     {
       label: "Resources",
       items: [
-        { label: "Spare Parts", href: "/inventory", icon: "box", badge: lowStock || undefined },
-        { label: "Vendors & Contracts", href: "/vendors", icon: "truck" },
+        ...(simpleMode
+          ? []
+          : ([
+              { label: "Spare Parts", href: "/inventory", icon: "box", badge: lowStock || undefined },
+              { label: "Vendors & Contracts", href: "/vendors", icon: "truck" }
+            ] satisfies NavItem[])),
         { label: "Team & Skills", href: "/team", icon: "users" }
       ]
     },
+    ...(simpleMode
+      ? []
+      : [
+          {
+            label: "Governance",
+            items: [
+              { label: "Calibration", href: "/calibration", icon: "target" },
+              { label: "Compliance", href: "/compliance", icon: "shield", badge: expiring || undefined },
+              { label: "Audit Trail", href: "/audit", icon: "history" }
+            ] satisfies NavItem[]
+          },
+          {
+            label: "Insights",
+            items: [{ label: "Reports", href: "/reports", icon: "chart" }] satisfies NavItem[]
+          }
+        ]),
     {
-      label: "Governance",
-      items: [
-        { label: "Calibration", href: "/calibration", icon: "target" },
-        { label: "Compliance", href: "/compliance", icon: "shield", badge: expiring || undefined },
-        { label: "Audit Trail", href: "/audit", icon: "history" }
-      ]
-    },
-    {
-      label: "Insights",
-      items: [
-        { label: "Reports", href: "/reports", icon: "chart" },
-        { label: "Settings", href: "/settings", icon: "settings" }
-      ]
+      label: "Account",
+      items: [{ label: "Settings", href: "/settings", icon: "settings" }]
     }
   ];
 
@@ -178,7 +207,9 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const simpleMode = state.settings.simpleMode;
     const pages = searchPages
+      .filter((page) => !simpleMode || !SIMPLE_MODE_HIDDEN.has(page.href))
       .filter((page) => !q || page.name.toLowerCase().includes(q) || page.hint.toLowerCase().includes(q))
       .map((page) => ({ id: page.href, title: page.name, subtitle: page.hint, href: page.href, icon: page.icon, type: "Page" }));
     const assets = state.devices
@@ -353,6 +384,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
     title = device ? device.tag : "Asset";
   }
   if (base === "work-orders" && segments[1]) {
+    title = segments[1];
+  }
+  if (base === "tickets" && segments[1]) {
     title = segments[1];
   }
 

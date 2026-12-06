@@ -20,6 +20,7 @@ type OrgSettingsRow = {
   sla_medium: number;
   sla_low: number;
   currency: string;
+  simple_mode: number;
 };
 
 export const DEFAULT_ORG_SETTINGS: Omit<
@@ -42,8 +43,15 @@ export const DEFAULT_ORG_SETTINGS: Omit<
   slaHigh: 8,
   slaMedium: 48,
   slaLow: 72,
-  currency: "USD"
+  currency: "USD",
+  simpleMode: true
 };
+
+export function defaultSimpleMode(): boolean {
+  const value = process.env.OPTRA_SIMPLE_MODE;
+  if (value === undefined || value === "") return true;
+  return value !== "0" && value.toLowerCase() !== "false";
+}
 
 export function hasOrganizationSettings(): boolean {
   const row = getDb().prepare("SELECT COUNT(*) AS count FROM app_settings").get() as { count: number };
@@ -53,14 +61,15 @@ export function hasOrganizationSettings(): boolean {
 export function ensureOrganizationSettings(input?: Partial<Settings>): void {
   if (hasOrganizationSettings()) return;
   const now = new Date().toISOString();
-  const merged = { ...DEFAULT_ORG_SETTINGS, ...pickOrg(input ?? {}) };
+  const merged = { ...DEFAULT_ORG_SETTINGS, simpleMode: defaultSimpleMode(), ...pickOrg(input ?? {}) };
   getDb()
     .prepare(
       `INSERT INTO app_settings
         (id, organization, contact_name, contact_email, contact_phone, timezone,
          notify_critical, notify_pm, notify_stock, notify_contracts, weekly_digest,
-         auto_assign, require_signoff, sla_critical, sla_high, sla_medium, sla_low, currency, updated_at)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         auto_assign, require_signoff, sla_critical, sla_high, sla_medium, sla_low, currency,
+         simple_mode, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       merged.organization,
@@ -80,6 +89,7 @@ export function ensureOrganizationSettings(input?: Partial<Settings>): void {
       merged.slaMedium,
       merged.slaLow,
       merged.currency,
+      merged.simpleMode ? 1 : 0,
       now
     );
 }
@@ -107,7 +117,8 @@ export function getOrganizationSettings(): Omit<
     slaHigh: Number(row.sla_high),
     slaMedium: Number(row.sla_medium),
     slaLow: Number(row.sla_low),
-    currency: row.currency
+    currency: row.currency,
+    simpleMode: row.simple_mode === undefined ? defaultSimpleMode() : Boolean(row.simple_mode)
   };
 }
 
@@ -135,7 +146,8 @@ const ORG_KEYS = [
   "slaHigh",
   "slaMedium",
   "slaLow",
-  "currency"
+  "currency",
+  "simpleMode"
 ] as const;
 
 type OrgKey = (typeof ORG_KEYS)[number];

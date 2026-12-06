@@ -47,7 +47,7 @@ export default function ReportsPage() {
       workOrders: state.workOrders.filter((wo) => ids.has(wo.deviceId)),
       pms: state.pms.filter((pm) => ids.has(pm.deviceId)),
       calibrations: state.calibrations.filter((cal) => ids.has(cal.deviceId)),
-      tickets: state.tickets.filter((ticket) => ids.has(ticket.deviceId))
+      tickets: state.tickets.filter((ticket) => (ticket.deviceId ? ids.has(ticket.deviceId) : false))
     };
   }, [state, siteId]);
 

@@ -204,6 +204,7 @@ export function statusTone(status: string): "good" | "warn" | "danger" | "info" 
       return "good";
     case "In Maintenance":
     case "In Progress":
+    case "Acknowledged":
     case "Adjusted":
     case "Expiring":
     case "Triaged":
@@ -215,6 +216,9 @@ export function statusTone(status: string): "good" | "warn" | "danger" | "info" 
     case "New":
     case "Due":
       return "warn";
+    case "Resolved":
+    case "Converted":
+      return "good";
     case "Fault":
     case "Critical":
     case "Fail":

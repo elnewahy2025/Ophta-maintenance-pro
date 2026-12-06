@@ -22,8 +22,8 @@ export async function POST(request: NextRequest) {
   const clientName = (id?: string | null) => state.clients.find((c) => c.id === id)?.name || (id ?? "");
   const siteName = (id: string) => state.sites.find((s) => s.id === id)?.name || id;
   const vendorName = (id: string) => state.vendors.find((v) => v.id === id)?.name || id;
-  const deviceName = (id: string) => state.devices.find((d) => d.id === id)?.name || id;
-  const deviceTag = (id: string) => state.devices.find((d) => d.id === id)?.tag || id;
+  const deviceName = (id?: string | null) => (id ? state.devices.find((d) => d.id === id)?.name || id : "");
+  const deviceTag = (id?: string | null) => (id ? state.devices.find((d) => d.id === id)?.tag || id : "");
   const memberName = (id: string) => state.team.find((m) => m.id === id)?.name || id;
   const org = state.settings.organization || "Optra Maintenance";
 

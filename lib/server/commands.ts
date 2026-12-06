@@ -1,5 +1,15 @@
 import { randomUUID } from "node:crypto";
-import type { ComplianceDoc, Device, PMSchedule, Role, Ticket, WorkOrder } from "../types";
+import type {
+  ComplianceDoc,
+  Device,
+  PMSchedule,
+  Role,
+  Site,
+  TeamMember,
+  Ticket,
+  Vendor,
+  WorkOrder
+} from "../types";
 import { appendAudit } from "./audit";
 import type { AuthContext } from "./auth";
 import { hashPassword } from "./password";
@@ -18,6 +28,13 @@ import { pickOrg, updateOrganizationSettings } from "./settings";
 import { resetOperationalData } from "./seed";
 import { findUserByEmail, findUserById, guardUserChange, insertUser, setUserPassword, updateUserRecord } from "./users";
 import { updatePreferences } from "./users";
+import { emailClientReply, emailNewTicket, emailStaffReply } from "./mail";
+import {
+  insertTicketAttachment,
+  insertTicketMessage,
+  requireTicket,
+  ticketClientId
+} from "./tickets";
 import type { Command } from "./schema";
 
 const TECH: Role[] = ["Admin", "Manager", "Technician"];
@@ -99,6 +116,131 @@ function uniqueVendorId(): string {
     id = `v-${randomUUID().slice(0, 8)}`;
   } while (findEntity(entityConfigs.vendors, id));
   return id;
+}
+
+function initialsFor(name: string): string {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase() || "ST";
+}
+
+function ensureDefaultSite(): string {
+  const existing = getDb().prepare("SELECT id FROM sites ORDER BY name LIMIT 1").get() as
+    | { id: string }
+    | undefined;
+  if (existing) return existing.id;
+  const site: Site = {
+    id: "site-main",
+    name: "Main Service Site",
+    short: "Main",
+    address: "",
+    kind: "Workshop"
+  };
+  insertEntity(entityConfigs.sites, site);
+  return site.id;
+}
+
+function ensureDefaultVendor(): string {
+  const existing = getDb().prepare("SELECT id FROM vendors ORDER BY name LIMIT 1").get() as
+    | { id: string }
+    | undefined;
+  if (existing) return existing.id;
+  const vendor: Vendor = {
+    id: "v-unassigned",
+    name: "Unassigned vendor",
+    type: "Service Provider",
+    contact: "Unassigned",
+    email: "vendor@example.local",
+    phone: "",
+    rating: 0,
+    responseHours: 0,
+    city: ""
+  };
+  insertEntity(entityConfigs.vendors, vendor);
+  return vendor.id;
+}
+
+function ensureTeamMemberForUser(context: AuthContext, now: string): string {
+  if (context.user.teamMemberId && findEntity(entityConfigs.team, context.user.teamMemberId)) {
+    return context.user.teamMemberId;
+  }
+  const byEmail = getDb()
+    .prepare("SELECT id FROM team_members WHERE email = ? COLLATE NOCASE LIMIT 1")
+    .get(context.user.email) as { id: string } | undefined;
+  if (byEmail) {
+    updateUserRecord(context.user.id, { teamMemberId: byEmail.id });
+    return byEmail.id;
+  }
+  const id = nextSequenceId("TM-", "team_members", 6, 2);
+  const member: TeamMember = {
+    id,
+    name: context.user.name,
+    initials: initialsFor(context.user.name),
+    role: context.user.role,
+    email: context.user.email,
+    phone: "",
+    specialties: [],
+    certifications: [],
+    activeJobs: 0,
+    utilization: 0,
+    status: "Available"
+  };
+  insertEntity(entityConfigs.team, member, now);
+  updateUserRecord(context.user.id, { teamMemberId: id });
+  return id;
+}
+
+function ensureDeviceForTicket(ticket: Ticket): Device {
+  if (ticket.deviceId) return requireDevice(ticket.deviceId);
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const nextYear = new Date(now);
+  nextYear.setUTCFullYear(nextYear.getUTCFullYear() + 1);
+  const warranty = nextYear.toISOString().slice(0, 10);
+  const id = nextSequenceId("AST-", "devices", 1018);
+  const number = id.split("-")[1];
+  const category = ticket.category || "General";
+  const prefix = category.split(" ")[0].slice(0, 3).toUpperCase() || "EQP";
+  const criticality =
+    ticket.severity === "Critical" || ticket.severity === "High"
+      ? "High"
+      : ticket.severity === "Medium"
+        ? "Medium"
+        : "Low";
+  const device: Device = {
+    id,
+    tag: `${prefix}-${number}`,
+    name: ticket.equipmentName || ticket.title || `Equipment for ${ticket.id}`,
+    manufacturer: "To be confirmed",
+    model: "To be confirmed",
+    serial: ticket.assetTag || "Not recorded",
+    category,
+    siteId: ensureDefaultSite(),
+    department: ticket.location || "Unassigned",
+    status: "Operational",
+    criticality,
+    purchaseDate: today,
+    warrantyEnd: warranty,
+    amcEnd: warranty,
+    lastPm: null,
+    nextPm: warranty,
+    usageHours: 0,
+    purchaseValue: 0,
+    vendorId: ensureDefaultVendor(),
+    clientId: ticket.clientId ?? undefined,
+    notes: `Created automatically from ticket ${ticket.id}.`,
+    firmware: "n/a"
+  };
+  insertEntity(entityConfigs.devices, device);
+  return device;
+}
+
+function validPhotoDataUrl(value: string): boolean {
+  return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
 }
 
 export async function executeCommand(
@@ -459,95 +601,285 @@ export async function executeCommand(
     }
 
     case "ticket.create": {
-      requireRole(context, TECH);
-      const device = requireDevice(command.payload.deviceId);
+      const isClient = context.user.role === "Client";
+      if (isClient) {
+        if (!context.user.clientId) {
+          throw new AppError(403, "forbidden", "Your account is not linked to a company.");
+        }
+      } else {
+        requireRole(context, TECH);
+      }
+
+      const device = command.payload.deviceId ? requireDevice(command.payload.deviceId) : null;
+      if (isClient && device && device.clientId !== context.user.clientId) {
+        throw new AppError(403, "forbidden", "You can only report issues for your own equipment.");
+      }
+      if (
+        !isClient &&
+        command.payload.clientId &&
+        !findEntity(entityConfigs.clients, command.payload.clientId)
+      ) {
+        throw new AppError(400, "invalid_client", "The selected client does not exist.");
+      }
+      if (command.payload.assigneeId && !findEntity(entityConfigs.team, command.payload.assigneeId)) {
+        throw new AppError(400, "invalid_assignee", "The selected technician does not exist.");
+      }
+
       const now = new Date().toISOString();
+      const clientId = isClient
+        ? context.user.clientId
+        : command.payload.clientId ?? device?.clientId ?? null;
+      const status = isClient ? "New" : command.payload.status ?? "New";
+      const title = command.payload.title?.trim() || command.payload.issue.slice(0, 80);
       let id = "";
+
       writeTransaction(() => {
         id = nextSequenceId("TK-", "tickets", 3307);
-        insertEntity(
-          entityConfigs.tickets,
-          {
-            ...command.payload,
-            id,
-            clientId: ((command.payload as any).clientId != null ? (command.payload as any).clientId : device.clientId != null ? device.clientId : undefined) as string | undefined,
-            createdAt: command.payload.createdAt ?? now,
-            workOrderId: command.payload.workOrderId ?? undefined
-          } as Ticket,
-          now
-        );
-        audit(context, meta, "Reported fault", id, command.payload.issue.slice(0, 200), "create");
-        if (command.payload.severity === "Critical") {
-          createNotification({
-            title: `Critical fault reported · ${id}`,
-            detail: `${device.tag} · ${command.payload.issue}`.slice(0, 500),
-            type: "critical",
-            href: "/faults"
+        const ticket: Ticket = {
+          id,
+          deviceId: device?.id ?? null,
+          reportedBy: isClient ? context.user.name : command.payload.reportedBy,
+          createdAt: isClient ? now : command.payload.createdAt ?? now,
+          title,
+          category: command.payload.category ?? "Other",
+          equipmentName: command.payload.equipmentName || device?.name || "",
+          assetTag: command.payload.assetTag || device?.tag || "",
+          location: command.payload.location || "",
+          contactName: command.payload.contactName || (isClient ? context.user.name : ""),
+          contactPhone: command.payload.contactPhone || "",
+          contactEmail: command.payload.contactEmail || (isClient ? context.user.email : ""),
+          preferredVisit: command.payload.preferredVisit || "",
+          startedAt: command.payload.startedAt || "",
+          issue: command.payload.issue,
+          severity: command.payload.severity,
+          status,
+          workOrderId: isClient ? undefined : command.payload.workOrderId ?? undefined,
+          clientId: clientId ?? undefined,
+          downtimeImpact: command.payload.downtimeImpact || "",
+          safetyNotes: command.payload.safetyNotes || "",
+          accessNotes: command.payload.accessNotes || "",
+          assigneeId: isClient ? null : command.payload.assigneeId ?? null,
+          reporterUserId: isClient ? context.user.id : command.payload.reporterUserId ?? context.user.id
+        };
+        insertEntity(entityConfigs.tickets, ticket, now);
+
+        for (const photo of command.payload.photos ?? []) {
+          if (!validPhotoDataUrl(photo.dataUrl)) {
+            throw new AppError(
+              400,
+              "invalid_photo",
+              "One photo could not be read. Use a JPEG, PNG, or WebP image."
+            );
+          }
+          insertTicketAttachment({
+            ticketId: id,
+            filename: photo.filename,
+            mime: photo.mime,
+            size: photo.size,
+            dataUrl: photo.dataUrl
           });
         }
+
+        audit(context, meta, "Submitted ticket", id, title, "create");
+        createNotification({
+          title: `New service ticket ${id}`,
+          detail: `${title}${ticket.equipmentName ? ` · ${ticket.equipmentName}` : ""}`.slice(0, 500),
+          type: command.payload.severity === "Critical" ? "critical" : "info",
+          href: `/tickets/${id}`
+        });
       });
+
+      const stored = findEntity(entityConfigs.tickets, id);
+      if (stored) {
+        try {
+          await emailNewTicket(stored);
+        } catch (error) {
+          console.error("Ticket email notification failed", error);
+        }
+      }
       return { resultId: id };
     }
 
     case "ticket.update": {
       requireNotClient(context);
       requireRole(context, TECH);
-      if (!findEntity(entityConfigs.tickets, command.id)) throw new AppError(404, "not_found", "Fault report not found.");
+      const existing = requireTicket(context, command.id);
+      if (command.patch.deviceId) {
+        const device = requireDevice(command.patch.deviceId);
+        if (existing.clientId && device.clientId && device.clientId !== existing.clientId) {
+          throw new AppError(400, "invalid_device", "That asset belongs to another client.");
+        }
+      }
+      if (command.patch.assigneeId && !findEntity(entityConfigs.team, command.patch.assigneeId)) {
+        throw new AppError(400, "invalid_assignee", "The selected technician does not exist.");
+      }
+      const statusChanged = Boolean(
+        command.patch.status && command.patch.status !== existing.status
+      );
       writeTransaction(() => {
         updateEntity(entityConfigs.tickets, command.id, command.patch as Partial<Ticket>);
-        audit(context, meta, "Updated fault report", command.id, Object.keys(command.patch).join(", "), "update");
+        audit(
+          context,
+          meta,
+          "Updated ticket",
+          command.id,
+          Object.keys(command.patch).join(", "),
+          "update"
+        );
       });
+      if (statusChanged || command.patch.assigneeId !== undefined) {
+        const updated = findEntity(entityConfigs.tickets, command.id);
+        if (updated) {
+          try {
+            await emailClientReply(updated);
+          } catch (error) {
+            console.error("Ticket update email failed", error);
+          }
+        }
+      }
       return { resultId: command.id };
+    }
+
+    case "ticket.message": {
+      const ticket = requireTicket(context, command.id);
+      const isClient = context.user.role === "Client";
+      if (isClient) {
+        if (ticket.status === "Closed") {
+          throw new AppError(409, "ticket_closed", "This ticket is closed. Start a new ticket instead.");
+        }
+      } else {
+        requireRole(context, TECH);
+      }
+      const visibility = isClient ? "client" : command.message.visibility;
+      let messageId = "";
+      writeTransaction(() => {
+        messageId = insertTicketMessage({
+          ticketId: ticket.id,
+          authorUserId: context.user.id,
+          authorName: context.user.name,
+          authorRole: context.user.role,
+          body: command.message.body,
+          visibility
+        });
+        updateEntity(entityConfigs.tickets, ticket.id, {});
+        audit(context, meta, "Posted ticket reply", ticket.id, visibility, "update");
+        createNotification({
+          title: isClient ? `Client reply on ${ticket.id}` : `Reply on ${ticket.id}`,
+          detail: `${context.user.name}: ${command.message.body.slice(0, 200)}`,
+          type: "info",
+          href: isClient ? `/tickets/${ticket.id}` : `/portal/tickets/${ticket.id}`
+        });
+      });
+      const updated = findEntity(entityConfigs.tickets, ticket.id);
+      if (updated) {
+        try {
+          if (isClient) {
+            await emailStaffReply(updated, context.user.name, command.message.body);
+          } else if (visibility === "client") {
+            await emailClientReply(updated);
+          }
+        } catch (error) {
+          console.error("Ticket reply email failed", error);
+        }
+      }
+      return { resultId: messageId };
     }
 
     case "ticket.convert": {
       requireNotClient(context);
       requireRole(context, TECH);
-      const ticket = findEntity(entityConfigs.tickets, command.id);
-      if (!ticket) throw new AppError(404, "not_found", "Fault report not found.");
+      const ticket = requireTicket(context, command.id);
       if (ticket.workOrderId && findEntity(entityConfigs.workOrders, ticket.workOrderId)) {
         return { resultId: ticket.workOrderId };
       }
-      requireDevice(ticket.deviceId);
-      const preferred = findEntity(entityConfigs.team, "TM-02");
-      const fallbackTeam = getDb().prepare("SELECT id FROM team_members ORDER BY name LIMIT 1").get() as
-        | { id: string }
-        | undefined;
-      const assigneeId = preferred?.id ?? fallbackTeam?.id;
-      if (!assigneeId) throw new AppError(409, "no_team", "Add a team member before dispatching work.");
+
       const now = new Date().toISOString();
-      const dueAt = dateOffset(ticket.severity === "Critical" ? 0 : ticket.severity === "High" ? 1 : 3);
+      const device = ensureDeviceForTicket(ticket);
+      const preferredAssignee =
+        ticket.assigneeId && findEntity(entityConfigs.team, ticket.assigneeId)
+          ? ticket.assigneeId
+          : findEntity(entityConfigs.team, "TM-02")?.id ??
+            (getDb().prepare("SELECT id FROM team_members ORDER BY name LIMIT 1").get() as
+              | { id: string }
+              | undefined)?.id ??
+            ensureTeamMemberForUser(context, now);
+
+      const dueAt = dateOffset(
+        ticket.severity === "Critical" ? 0 : ticket.severity === "High" ? 1 : 3
+      );
+      const description = [
+        ticket.issue,
+        ticket.location ? `Location: ${ticket.location}` : "",
+        ticket.downtimeImpact ? `Impact: ${ticket.downtimeImpact}` : "",
+        ticket.safetyNotes ? `Safety: ${ticket.safetyNotes}` : "",
+        ticket.accessNotes ? `Access: ${ticket.accessNotes}` : "",
+        ticket.preferredVisit ? `Preferred visit: ${ticket.preferredVisit}` : "",
+        `Client contact: ${ticket.contactName || ticket.reportedBy}${
+          ticket.contactPhone ? ` · ${ticket.contactPhone}` : ""
+        }`
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
       let workOrderId = "";
       writeTransaction(() => {
         workOrderId = nextSequenceId("WO-", "work_orders", 4046);
         const order: WorkOrder = {
           id: workOrderId,
-          title: ticket.issue.slice(0, 70),
+          title: (ticket.title || ticket.issue).slice(0, 120),
           type: "Corrective",
-          deviceId: ticket.deviceId,
+          deviceId: device.id,
           priority: ticket.severity,
           status: "Open",
-          assigneeId,
+          assigneeId: preferredAssignee,
           createdAt: now,
           dueAt,
-          description: ticket.issue,
+          description: description.slice(0, 8000),
           checklist: [
-            { id: "c1", label: "Reproduce and confirm fault", done: false },
+            { id: "c1", label: "Confirm the reported fault on site", done: false },
             { id: "c2", label: "Identify root cause", done: false },
-            { id: "c3", label: "Repair and verify", done: false },
-            { id: "c4", label: "Service sign-off", done: false }
+            { id: "c3", label: "Repair or replace faulty component", done: false },
+            { id: "c4", label: "Test and verify normal operation", done: false },
+            { id: "c5", label: "Service sign-off and client handover", done: false }
           ],
           parts: [],
           laborHours: 0,
           cost: 0,
           downtimeHours: 0,
           slaHours: ticket.severity === "Critical" ? 4 : ticket.severity === "High" ? 8 : 48,
-          sourceTicketId: ticket.id
+          sourceTicketId: ticket.id,
+          clientId: ticket.clientId ?? device.clientId ?? undefined
         };
         insertEntity(entityConfigs.workOrders, order, now);
-        updateEntity(entityConfigs.tickets, ticket.id, { status: "Converted", workOrderId });
-        audit(context, meta, "Converted fault to work order", workOrderId, ticket.issue.slice(0, 200), "create");
+        updateEntity(entityConfigs.tickets, ticket.id, {
+          status: "Converted",
+          workOrderId,
+          deviceId: device.id
+        });
+        audit(
+          context,
+          meta,
+          "Converted ticket to work order",
+          workOrderId,
+          ticket.title || ticket.issue.slice(0, 200),
+          "create"
+        );
+        createNotification({
+          title: `Work order ${workOrderId} created`,
+          detail: `${ticket.id} · ${ticket.title}`.slice(0, 500),
+          type: "success",
+          href: `/work-orders/${workOrderId}`
+        });
       });
+
+      const updated = findEntity(entityConfigs.tickets, ticket.id);
+      if (updated) {
+        try {
+          await emailClientReply(updated);
+        } catch (error) {
+          console.error("Ticket conversion email failed", error);
+        }
+      }
       return { resultId: workOrderId };
     }
 

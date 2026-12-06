@@ -154,16 +154,106 @@ export type Contract = {
   status: "Active" | "Expiring" | "Expired";
 };
 
+export type TicketStatus =
+  | "New"
+  | "Acknowledged"
+  | "Triaged"
+  | "In Progress"
+  | "Resolved"
+  | "Converted"
+  | "Closed";
+
+export type TicketSeverity = "Critical" | "High" | "Medium" | "Low";
+
+export type TicketCategory =
+  | "Mechanical"
+  | "Electrical"
+  | "HVAC"
+  | "Plumbing"
+  | "Hydraulic"
+  | "Controls"
+  | "Safety"
+  | "Other";
+
 export type Ticket = {
   id: string;
-  deviceId: string;
+  deviceId: string | null;
   reportedBy: string;
   createdAt: string;
+  title: string;
+  category: TicketCategory;
+  equipmentName: string;
+  assetTag: string;
+  location: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+  preferredVisit: string;
+  startedAt: string;
   issue: string;
-  severity: "Critical" | "High" | "Medium" | "Low";
-  status: "New" | "Triaged" | "Converted" | "Closed";
+  severity: TicketSeverity;
+  status: TicketStatus;
   workOrderId?: string;
   clientId?: string;
+  downtimeImpact: string;
+  safetyNotes: string;
+  accessNotes: string;
+  assigneeId?: string | null;
+  reporterUserId?: string | null;
+};
+
+export type TicketAttachment = {
+  id: string;
+  filename: string;
+  mime: string;
+  size: number;
+  dataUrl: string;
+  createdAt: string;
+};
+
+export type TicketPhotoInput = {
+  filename: string;
+  mime: "image/jpeg" | "image/png" | "image/webp";
+  size: number;
+  dataUrl: string;
+};
+
+export type TicketCreatePayload = Partial<Omit<Ticket, "id">> & {
+  reportedBy: string;
+  issue: string;
+  severity: TicketSeverity;
+  photos?: TicketPhotoInput[];
+};
+
+export type TicketMessage = {
+  id: string;
+  ticketId: string;
+  authorUserId: string | null;
+  authorName: string;
+  authorRole: Role;
+  body: string;
+  visibility: "client" | "internal";
+  createdAt: string;
+};
+
+export type TicketWorkOrderSummary = {
+  id: string;
+  status: WOStatus;
+  priority: WOPriority;
+  dueAt: string;
+  assigneeName: string;
+  checklistDone: number;
+  checklistTotal: number;
+  completedAt?: string;
+};
+
+export type TicketDetail = {
+  ticket: Ticket;
+  messages: TicketMessage[];
+  attachments: TicketAttachment[];
+  clientName: string;
+  assigneeName: string;
+  workOrder: TicketWorkOrderSummary | null;
 };
 
 export type TeamMember = {
@@ -246,6 +336,7 @@ export type Settings = {
   slaLow: number;
   defaultWorkOrderView: "list" | "board";
   currency: string;
+  simpleMode: boolean;
 };
 
 export type AppState = {

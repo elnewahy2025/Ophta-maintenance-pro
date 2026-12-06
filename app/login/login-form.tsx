@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogoMark, Icon } from "@/components/icons";
 import { Badge, Button, Field, Input } from "@/components/ui";
@@ -127,6 +128,13 @@ export function LoginForm() {
               {busy ? "Signing in…" : "Sign in to Optra Maintenance"}
             </Button>
           </form>
+
+          <p className="mt-5 text-center text-[12px] text-muted">
+            New client?{" "}
+            <Link href="/signup" className="font-semibold text-brand hover:underline">
+              Create a service account
+            </Link>
+          </p>
 
           <div className="mt-6 flex items-start gap-2 rounded-lg border border-line bg-surface px-3.5 py-3 text-[11px] leading-relaxed text-muted">
             <Icon name="shieldCheck" size={15} className="mt-0.5 shrink-0 text-brand" />

@@ -128,8 +128,12 @@ const tickets: EntityConfig<Ticket> = {
   table: "tickets",
   orderBy: "created_at DESC",
   fields: {
-    id: "text", deviceId: "text", reportedBy: "text", createdAt: "text", issue: "text",
-    severity: "text", status: "text", workOrderId: "nullableText", clientId: "nullableText"
+    id: "text", deviceId: "nullableText", reportedBy: "text", createdAt: "text", issue: "text",
+    severity: "text", status: "text", workOrderId: "nullableText", clientId: "nullableText",
+    title: "text", category: "text", equipmentName: "text", assetTag: "text", location: "text",
+    contactName: "text", contactPhone: "text", contactEmail: "text", preferredVisit: "text",
+    startedAt: "text", downtimeImpact: "text", safetyNotes: "text", accessNotes: "text",
+    assigneeId: "nullableText", reporterUserId: "nullableText"
   }
 };
 

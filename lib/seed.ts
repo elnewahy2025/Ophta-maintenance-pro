@@ -1,5 +1,28 @@
-import type { AppState } from "./types";
+import type { AppState, Ticket } from "./types";
 import { ago, d } from "./utils";
+
+function seedTicket(
+  input: Partial<Ticket> & Pick<Ticket, "id" | "deviceId" | "reportedBy" | "createdAt" | "issue" | "severity" | "status">
+): Ticket {
+  return {
+    title: input.issue.slice(0, 100),
+    category: "Mechanical",
+    equipmentName: "",
+    assetTag: "",
+    location: "",
+    contactName: input.reportedBy,
+    contactPhone: "",
+    contactEmail: "",
+    preferredVisit: "",
+    startedAt: input.createdAt,
+    downtimeImpact: "",
+    safetyNotes: "",
+    accessNotes: "",
+    assigneeId: null,
+    reporterUserId: null,
+    ...input
+  };
+}
 
 export const seedState: AppState = {
   users: [],
@@ -299,13 +322,13 @@ export const seedState: AppState = {
   ],
 
   tickets: [
-    { id: "TK-3301", deviceId: "AST-1009", reportedBy: "Shift supervisor — D. Okafor", createdAt: ago(10), issue: "Boiler flame failure alarm mid-shift; production line stopped.", severity: "Critical", status: "Converted", workOrderId: "WO-4046" },
-    { id: "TK-3302", deviceId: "AST-1016", reportedBy: "Packing lead — A. Brooks", createdAt: ago(16), issue: "Conveyor drive faults intermittently during start-up.", severity: "High", status: "Converted", workOrderId: "WO-4033" },
-    { id: "TK-3303", deviceId: "AST-1005", reportedBy: "Line operator — J. Wu", createdAt: ago(20), issue: "Conveyor belt drifts and will not stay centered.", severity: "Medium", status: "Converted", workOrderId: "WO-4036" },
-    { id: "TK-3304", deviceId: "AST-1002", reportedBy: "Maintenance tech — S. Iqbal", createdAt: ago(28), issue: "Process pump seal weep appears approximately twice per shift.", severity: "Medium", status: "Converted", workOrderId: "WO-4041" },
-    { id: "TK-3305", deviceId: "AST-1013", reportedBy: "Water treatment — M. Chen", createdAt: ago(34), issue: "Dosing pump output seems 2–3% higher than setpoint.", severity: "Medium", status: "Triaged" },
-    { id: "TK-3306", deviceId: "AST-1011", reportedBy: "Line coordinator — T. Walsh", createdAt: ago(44), issue: "Motor bearing noise at high load.", severity: "High", status: "Closed", workOrderId: "WO-4039" },
-    { id: "TK-3307", deviceId: "AST-1003", reportedBy: "Facilities — H. Osei", createdAt: ago(3), issue: "Chiller condenser fan trips intermittently at high ambient.", severity: "Low", status: "New" }
+    seedTicket({ id: "TK-3301", deviceId: "AST-1009", reportedBy: "Shift supervisor — D. Okafor", createdAt: ago(10), issue: "Boiler flame failure alarm mid-shift; production line stopped.", title: "Boiler flame failure alarm", category: "Safety", severity: "Critical", status: "Converted", workOrderId: "WO-4046", downtimeImpact: "Production line stopped mid-shift." }),
+    seedTicket({ id: "TK-3302", deviceId: "AST-1016", reportedBy: "Packing lead — A. Brooks", createdAt: ago(16), issue: "Conveyor drive faults intermittently during start-up.", title: "Conveyor drive faults at start-up", category: "Electrical", severity: "High", status: "Converted", workOrderId: "WO-4033" }),
+    seedTicket({ id: "TK-3303", deviceId: "AST-1005", reportedBy: "Line operator — J. Wu", createdAt: ago(20), issue: "Conveyor belt drifts and will not stay centered.", title: "Conveyor belt tracking", category: "Mechanical", severity: "Medium", status: "Converted", workOrderId: "WO-4036" }),
+    seedTicket({ id: "TK-3304", deviceId: "AST-1002", reportedBy: "Maintenance tech — S. Iqbal", createdAt: ago(28), issue: "Process pump seal weep appears approximately twice per shift.", title: "Process pump seal weep", category: "Mechanical", severity: "Medium", status: "Converted", workOrderId: "WO-4041" }),
+    seedTicket({ id: "TK-3305", deviceId: "AST-1013", reportedBy: "Water treatment — M. Chen", createdAt: ago(34), issue: "Dosing pump output seems 2–3% higher than setpoint.", title: "Dosing pump output drift", category: "Controls", severity: "Medium", status: "Triaged" }),
+    seedTicket({ id: "TK-3306", deviceId: "AST-1011", reportedBy: "Line coordinator — T. Walsh", createdAt: ago(44), issue: "Motor bearing noise at high load.", title: "Motor bearing noise", category: "Mechanical", severity: "High", status: "Closed", workOrderId: "WO-4039" }),
+    seedTicket({ id: "TK-3307", deviceId: "AST-1003", reportedBy: "Facilities — H. Osei", createdAt: ago(3), issue: "Chiller condenser fan trips intermittently at high ambient.", title: "Chiller condenser fan trips", category: "HVAC", severity: "Low", status: "New" })
   ],
 
   compliance: [
@@ -370,6 +393,7 @@ export const seedState: AppState = {
     slaMedium: 48,
     slaLow: 72,
     defaultWorkOrderView: "list",
-    currency: "USD"
+    currency: "USD",
+    simpleMode: true
   }
 };

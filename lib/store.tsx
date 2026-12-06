@@ -21,6 +21,7 @@ import type {
   Settings,
   TeamMember,
   Ticket,
+  TicketCreatePayload,
   Vendor,
   WorkOrder,
   Client
@@ -58,8 +59,13 @@ type StoreValue = {
   addPart: (part: Omit<Part, "id">) => Promise<string>;
   adjustStock: (id: string, delta: number) => Promise<string>;
   receiveStock: (id: string) => Promise<string>;
-  addTicket: (ticket: Omit<Ticket, "id">) => Promise<string>;
+  addTicket: (ticket: TicketCreatePayload) => Promise<string>;
   updateTicket: (id: string, patch: Partial<Ticket>) => Promise<string>;
+  sendTicketMessage: (
+    id: string,
+    body: string,
+    visibility?: "client" | "internal"
+  ) => Promise<string>;
   convertTicket: (id: string) => Promise<string>;
   addCompliance: (doc: Omit<ComplianceDoc, "id">) => Promise<string>;
   updateCompliance: (id: string, patch: Partial<ComplianceDoc>) => Promise<string>;
@@ -347,9 +353,9 @@ export function StoreProvider({
   );
 
   const addTicket = useCallback(
-    (ticket: Omit<Ticket, "id">) =>
+    (ticket: TicketCreatePayload) =>
       run({ type: "ticket.create", payload: ticket }).then((id) => {
-        if (id) notify(`Fault ${id} reported`, "success");
+        if (id) notify(`Ticket ${id} submitted`, "success");
         return id;
       }),
     [notify, run]
@@ -358,6 +364,15 @@ export function StoreProvider({
   const updateTicket = useCallback(
     (id: string, patch: Partial<Ticket>) => run({ type: "ticket.update", id, patch }),
     [run]
+  );
+
+  const sendTicketMessage = useCallback(
+    (id: string, body: string, visibility: "client" | "internal" = "client") =>
+      run({ type: "ticket.message", id, message: { body, visibility } }).then((resultId) => {
+        if (resultId) notify("Reply posted", "success");
+        return resultId;
+      }),
+    [notify, run]
   );
 
   const convertTicket = useCallback(
@@ -506,6 +521,7 @@ export function StoreProvider({
       receiveStock,
       addTicket,
       updateTicket,
+      sendTicketMessage,
       convertTicket,
       addCompliance,
       updateCompliance,
@@ -552,6 +568,7 @@ export function StoreProvider({
       receiveStock,
       addTicket,
       updateTicket,
+      sendTicketMessage,
       convertTicket,
       addCompliance,
       updateCompliance,

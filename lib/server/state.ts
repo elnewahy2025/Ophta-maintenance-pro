@@ -78,10 +78,24 @@ export function getAppState(user: SessionUser): AppState {
   const scopedDevices = isClient ? devices.filter((d) => d.clientId === clientId) : devices;
   const deviceIds = new Set(scopedDevices.map((d) => d.id));
   const scopedWorkOrders = isClient ? workOrders.filter((w) => w.clientId === clientId || deviceIds.has(w.deviceId)) : workOrders;
-  const scopedTickets = isClient ? tickets.filter((t) => t.clientId === clientId || deviceIds.has(t.deviceId)) : tickets;
+  const scopedTickets = isClient
+    ? tickets.filter((t) => t.clientId === clientId || (t.deviceId ? deviceIds.has(t.deviceId) : false))
+    : tickets;
   const scopedPms = isClient ? pms.filter((p) => deviceIds.has(p.deviceId)) : pms;
   const scopedCalibrations = isClient ? calibrations.filter((c) => deviceIds.has(c.deviceId)) : calibrations;
   const scopedClients = isClient ? clients.filter((c) => c.id === clientId) : clients;
+
+  const allTeam = listEntities(entityConfigs.team);
+  const assignedTeamIds = new Set<string>();
+  if (isClient) {
+    scopedWorkOrders.forEach((order) => {
+      if (order.assigneeId) assignedTeamIds.add(order.assigneeId);
+    });
+    scopedTickets.forEach((ticket) => {
+      if (ticket.assigneeId) assignedTeamIds.add(ticket.assigneeId);
+    });
+  }
+  const scopedTeam = isClient ? allTeam.filter((member) => assignedTeamIds.has(member.id)) : allTeam;
 
   return {
     users: user.role === "Admin" ? listUsers() : [],
@@ -95,7 +109,7 @@ export function getAppState(user: SessionUser): AppState {
     vendors: isClient ? [] : listEntities(entityConfigs.vendors),
     contracts: isClient ? [] : listEntities(entityConfigs.contracts),
     tickets: scopedTickets,
-    team: isClient ? [] : listEntities(entityConfigs.team),
+    team: scopedTeam,
     compliance: isClient ? [] : listEntities(entityConfigs.compliance),
     audit: isClient ? [] : listAudit(150),
     notifications: listNotifications(user.id),
