@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useStore } from "@/lib/store";
-import type { Role, Settings } from "@/lib/types";
+import type { Client, Role, Settings } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Avatar, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Progress, Select } from "@/components/ui";
+import { Avatar, Badge, Button, Card, CardHeader, Field, Input, Modal, PageHeader, Progress, Select } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
-import { UserAdmin } from "@/components/user-admin";
+import { PasswordModal, UserAdmin } from "@/components/user-admin";
 
 const ROLES: Role[] = ["Admin", "Manager", "Technician", "Viewer"];
 const TIMEZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "UTC"];
@@ -58,10 +58,76 @@ function StatRow({ label, value, tone }: { label: string; value: string; tone?: 
 }
 
 
+function ClientLoginModal({ client, onClose }: { client: Client; onClose: () => void }) {
+  const { createUser } = useStore();
+  const [name, setName] = useState(client.contactName || client.name);
+  const [email, setEmail] = useState(client.email);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (password !== confirm) {
+      setError("The two passwords do not match.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    const id = await createUser({
+      name: name.trim(),
+      email: email.trim(),
+      role: "Client",
+      password,
+      clientId: client.id,
+      teamMemberId: null
+    });
+    setBusy(false);
+    if (id) onClose();
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Create portal login — ${client.name}`}
+      subtitle="The client signs in at /login with this email and password and only sees their own equipment and requests."
+      footer={
+        <>
+          <Button onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" icon="userPlus" onClick={submit} disabled={busy}>
+            {busy ? "Creating…" : "Create login"}
+          </Button>
+        </>
+      }
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Full name" required>
+          <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Jane Smith" required />
+        </Field>
+        <Field label="Work email" required>
+          <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="jane@acme.com" required />
+        </Field>
+        <Field label="Password" hint="At least 12 characters, including a letter and a number." required>
+          <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={12} required />
+        </Field>
+        <Field label="Confirm password" required>
+          <Input type="password" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" minLength={12} required />
+        </Field>
+        {error && <p className="text-[11.5px] font-medium text-danger">{error}</p>}
+      </form>
+    </Modal>
+  );
+}
+
 function ClientManager() {
   const { state, currentUser, addClient, updateClient, deleteClient, notify } = useStore();
   const [form, setForm] = useState({ name: "", contactName: "", email: "", phone: "", address: "", notes: "" });
   const [editing, setEditing] = useState<string | null>(null);
+  const [passwordUser, setPasswordUser] = useState<{ id: string; name: string } | null>(null);
+  const [loginClient, setLoginClient] = useState<Client | null>(null);
   if (currentUser.role !== "Admin") {
     return (
       <div className="rounded-lg border border-line bg-raised/40 px-4 py-3 text-[12px] text-muted">
@@ -90,26 +156,58 @@ function ClientManager() {
         }}>{editing?"Update client":"Add client"}</Button>
         {editing && <Button onClick={()=>{ setEditing(null); setForm({name:"",contactName:"",email:"",phone:"",address:"",notes:""}); }}>Cancel</Button>}
       </div>
-      <div className="overflow-x-auto rounded-lg border border-slate-200">
-        <table className="min-w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Company</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Phone</th><th className="px-4 py-3">Actions</th></tr></thead>
-          <tbody className="divide-y divide-slate-100">
-            {state.clients.map((c)=> (
-              <tr key={c.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3 font-medium text-slate-900">{c.name}</td>
-                <td className="px-4 py-3 text-slate-600">{c.contactName || "—"}</td>
-                <td className="px-4 py-3 text-slate-600">{c.email || "—"}</td>
-                <td className="px-4 py-3 text-slate-600">{c.phone || "—"}</td>
-                <td className="px-4 py-3"><div className="flex gap-2">
-                  <button className="text-xs font-medium text-slate-700 hover:underline" onClick={()=>{ setEditing(c.id); setForm({name:c.name,contactName:c.contactName,email:c.email,phone:c.phone,address:c.address,notes:c.notes}); }}>Edit</button>
-                  <button className="text-xs font-medium text-rose-700 hover:underline" onClick={async()=>{ if(!confirm("Delete this client?")) return; try{ await deleteClient(c.id); notify("Client deleted","success"); } catch(e:any){ notify(e?.message||"Could not delete","error"); } }}>Delete</button>
-                </div></td>
-              </tr>
-            ))}
-            {state.clients.length===0 && <tr><td className="px-4 py-8 text-sm text-slate-500" colSpan={5}>No clients yet.</td></tr>}
+      <div className="overflow-x-auto rounded-lg border border-line">
+        <table className="min-w-[900px] w-full text-sm">
+          <thead className="bg-raised text-left text-xs uppercase tracking-wide text-muted">
+            <tr>
+              <th className="px-4 py-3">Company</th>
+              <th className="px-4 py-3">Contact</th>
+              <th className="px-4 py-3">Email</th>
+              <th className="px-4 py-3">Phone</th>
+              <th className="px-4 py-3">Portal login</th>
+              <th className="px-4 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {state.clients.map((c)=> {
+              const portalUser = state.users.find((user) => user.role === "Client" && user.clientId === c.id);
+              return (
+                <tr key={c.id} className="hover:bg-raised">
+                  <td className="px-4 py-3 font-medium text-ink">{c.name}</td>
+                  <td className="px-4 py-3 text-muted">{c.contactName || "—"}</td>
+                  <td className="px-4 py-3 text-muted">{c.email || "—"}</td>
+                  <td className="px-4 py-3 text-muted">{c.phone || "—"}</td>
+                  <td className="px-4 py-3">
+                    {portalUser ? (
+                      <div>
+                        <div className="text-[11.5px] font-medium text-ink">{portalUser.email}</div>
+                        <div className="mt-1"><Badge tone={portalUser.active ? "good" : "neutral"} dot>{portalUser.active ? "Active" : "Disabled"}</Badge></div>
+                      </div>
+                    ) : (
+                      <span className="text-[11.5px] text-muted">No login yet</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3"><div className="flex flex-wrap gap-x-3 gap-y-1">
+                    <button className="text-xs font-medium text-brand hover:underline" onClick={()=>{ setEditing(c.id); setForm({name:c.name,contactName:c.contactName,email:c.email,phone:c.phone,address:c.address,notes:c.notes}); }}>Edit</button>
+                    {portalUser ? (
+                      <button className="text-xs font-medium text-brand hover:underline" onClick={() => setPasswordUser({ id: portalUser.id, name: portalUser.name })}>Set password</button>
+                    ) : (
+                      <button className="text-xs font-medium text-brand hover:underline" onClick={() => setLoginClient(c)}>Create login</button>
+                    )}
+                    <button className="text-xs font-medium text-danger hover:underline" onClick={async()=>{ if(!confirm("Delete this client?")) return; try{ await deleteClient(c.id); notify("Client deleted","success"); } catch(e:any){ notify(e?.message||"Could not delete","error"); } }}>Delete</button>
+                  </div></td>
+                </tr>
+              );
+            })}
+            {state.clients.length===0 && <tr><td className="px-4 py-8 text-center text-sm text-muted" colSpan={6}>No clients yet.</td></tr>}
           </tbody>
         </table>
       </div>
+      <p className="text-[11px] leading-relaxed text-muted">
+        Portal logins are separate user accounts. Use <span className="font-semibold text-ink">Create login</span> to give a client access, or <span className="font-semibold text-ink">Set password</span> to reset it. They can also be managed under <span className="font-medium text-ink">Roles &amp; access → User accounts</span>.
+      </p>
+      {passwordUser && <PasswordModal userId={passwordUser.id} name={passwordUser.name} onClose={() => setPasswordUser(null)} />}
+      {loginClient && <ClientLoginModal client={loginClient} onClose={() => setLoginClient(null)} />}
     </div>
   );
 }
@@ -475,7 +573,7 @@ export default function SettingsPage() {
 
               
       <Card>
-        <CardHeader title="Client accounts" subtitle="Companies that can sign in to the read-only portal. Assign a user the Client role and link them to a client." />
+        <CardHeader title="Client accounts" subtitle="Companies that can sign in to the read-only portal. Create a login to give a client access, then set or reset its password here." />
         <div className="p-5 space-y-4">
           <ClientManager />
         </div>

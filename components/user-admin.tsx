@@ -91,7 +91,7 @@ function NewUserModal({ open, onClose }: { open: boolean; onClose: () => void })
   );
 }
 
-function PasswordModal({ userId, name, onClose }: { userId: string; name: string; onClose: () => void }) {
+export function PasswordModal({ userId, name, onClose }: { userId: string; name: string; onClose: () => void }) {
   const { setUserPassword } = useStore();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
