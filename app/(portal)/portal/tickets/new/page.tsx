@@ -31,10 +31,10 @@ const MAX_DIMENSION = 1280;
 const TARGET_BYTES = 850_000;
 
 const inputClass =
-  "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200";
-const labelClass = "text-xs font-semibold uppercase tracking-wide text-slate-500";
+  "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15";
+const labelClass = "text-xs font-semibold uppercase tracking-wide text-muted";
 const textareaClass =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200";
+  "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15";
 
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -82,10 +82,11 @@ async function compressPhoto(file: File): Promise<TicketPhotoInput> {
 
 export default function NewTicketPage() {
   const router = useRouter();
-  const { addTicket, notify, currentUser } = useStore();
+  const { addTicket, notify, currentUser, state } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deviceId, setDeviceId] = useState("");
   const [photos, setPhotos] = useState<TicketPhotoInput[]>([]);
   const [form, setForm] = useState({
     title: "",
@@ -106,6 +107,18 @@ export default function NewTicketPage() {
 
   const update = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm((previous) => ({ ...previous, [key]: value }));
+
+  const chooseDevice = (id: string) => {
+    setDeviceId(id);
+    const device = state.devices.find((item) => item.id === id);
+    if (!device) return;
+    setForm((previous) => ({
+      ...previous,
+      equipmentName: device.name,
+      assetTag: device.tag,
+      location: device.department
+    }));
+  };
 
   const addPhotos = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -147,6 +160,7 @@ export default function NewTicketPage() {
       issue: form.issue.trim(),
       severity: form.severity,
       category: form.category,
+      deviceId: deviceId || undefined,
       equipmentName: form.equipmentName.trim(),
       assetTag: form.assetTag.trim(),
       location: form.location.trim(),
@@ -172,25 +186,25 @@ export default function NewTicketPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Client service portal</div>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900">New service request</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted">Client service portal</div>
+        <h1 className="mt-1 text-2xl font-semibold text-ink">New service request</h1>
+        <p className="mt-1 text-sm text-muted">
           Tell us what is happening with the equipment. Photos, access notes and impact help the service team respond faster.
         </p>
       </div>
 
       <form onSubmit={submit} className="space-y-5">
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <section className="space-y-4 rounded-xl border border-line bg-surface p-5">
           <div>
-            <div className="text-sm font-semibold text-slate-900">Request</div>
-            <div className="text-xs text-slate-500">A short summary and the full description.</div>
+            <div className="text-sm font-semibold text-ink">Request</div>
+            <div className="text-xs text-muted">A short summary and the full description.</div>
           </div>
           <div className="space-y-1.5">
-            <label className={labelClass} htmlFor="title">Title <span className="text-rose-500">*</span></label>
+            <label className={labelClass} htmlFor="title">Title <span className="text-danger">*</span></label>
             <input id="title" className={inputClass} value={form.title} onChange={(event) => update("title", event.target.value)} placeholder="e.g. Conveyor motor overheating" required />
           </div>
           <div className="space-y-1.5">
-            <label className={labelClass} htmlFor="issue">What happened? <span className="text-rose-500">*</span></label>
+            <label className={labelClass} htmlFor="issue">What happened? <span className="text-danger">*</span></label>
             <textarea id="issue" className={cn(textareaClass, "min-h-[130px]")} value={form.issue} onChange={(event) => update("issue", event.target.value)} placeholder="Describe the symptom, when it started, what you have tried, and any error messages or unusual noise." required />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -215,25 +229,38 @@ export default function NewTicketPage() {
                   onClick={() => update("severity", item.value)}
                   className={cn(
                     "rounded-lg border px-3 py-2 text-left transition",
-                    form.severity === item.value ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900" : "border-slate-200 hover:border-slate-300"
+                    form.severity === item.value ? "border-brand bg-brand-50 ring-1 ring-brand dark:bg-brand-500/10" : "border-line hover:border-brand/40"
                   )}
                 >
-                  <span className="flex items-center justify-between text-xs font-semibold text-slate-900">
+                  <span className="flex items-center justify-between text-xs font-semibold text-ink">
                     {item.label}
                     {form.severity === item.value && <Icon name="checkCircle" size={14} />}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">{item.detail}</span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-muted">{item.detail}</span>
                 </button>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <section className="space-y-4 rounded-xl border border-line bg-surface p-5">
           <div>
-            <div className="text-sm font-semibold text-slate-900">Equipment</div>
-            <div className="text-xs text-slate-500">Anything that helps us identify the asset on site.</div>
+            <div className="text-sm font-semibold text-ink">Equipment</div>
+            <div className="text-xs text-muted">Pick one of your registered devices, or describe equipment that is not in the list yet.</div>
           </div>
+          {state.devices.length > 0 && (
+            <div className="space-y-1.5">
+              <label className={labelClass} htmlFor="device">My device</label>
+              <select id="device" className={inputClass} value={deviceId} onChange={(event) => chooseDevice(event.target.value)}>
+                <option value="">Not listed / describe below</option>
+                {state.devices.map((device) => (
+                  <option key={device.id} value={device.id}>
+                    {device.tag} · {device.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className={labelClass} htmlFor="equipmentName">Equipment name</label>
@@ -254,13 +281,13 @@ export default function NewTicketPage() {
           </div>
         </section>
 
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <section className="space-y-4 rounded-xl border border-line bg-surface p-5">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <div className="text-sm font-semibold text-slate-900">Photos</div>
-              <div className="text-xs text-slate-500">Up to {MAX_PHOTOS} images. Photos are compressed before upload.</div>
+              <div className="text-sm font-semibold text-ink">Photos</div>
+              <div className="text-xs text-muted">Up to {MAX_PHOTOS} images. Photos are compressed before upload.</div>
             </div>
-            <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-raised">
               <Icon name="camera" size={14} /> Add photos
             </button>
             <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(event) => void addPhotos(event.target.files)} />
@@ -268,10 +295,10 @@ export default function NewTicketPage() {
           {photos.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {photos.map((photo, index) => (
-                <div key={`${photo.filename}-${index}`} className="group relative overflow-hidden rounded-lg border border-slate-200">
+                <div key={`${photo.filename}-${index}`} className="group relative overflow-hidden rounded-lg border border-line">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photo.dataUrl} alt={photo.filename} className="h-24 w-full object-cover" />
-                  <div className="truncate px-2 py-1 text-[10px] text-slate-500">{photo.filename}</div>
+                  <div className="truncate px-2 py-1 text-[10px] text-muted">{photo.filename}</div>
                   <button type="button" onClick={() => removePhoto(index)} aria-label="Remove photo" className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-90 transition hover:bg-black">
                     <Icon name="x" size={12} />
                   </button>
@@ -279,16 +306,16 @@ export default function NewTicketPage() {
               ))}
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-xs text-slate-500">
+            <div className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-muted">
               No photos attached yet. A wide shot of the equipment and a close-up of the fault help a lot.
             </div>
           )}
         </section>
 
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <section className="space-y-4 rounded-xl border border-line bg-surface p-5">
           <div>
-            <div className="text-sm font-semibold text-slate-900">Contact & access</div>
-            <div className="text-xs text-slate-500">Who should our technician ask for, and how do they get to the equipment?</div>
+            <div className="text-sm font-semibold text-ink">Contact & access</div>
+            <div className="text-xs text-muted">Who should our technician ask for, and how do they get to the equipment?</div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -315,15 +342,15 @@ export default function NewTicketPage() {
         </section>
 
         {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-700">
+          <div role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2.5 text-xs leading-relaxed text-danger">
             <Icon name="alert" size={15} className="mt-0.5 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/portal/tickets" className="text-sm font-medium text-slate-600 hover:text-slate-900">Cancel</Link>
-          <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60">
+          <Link href="/portal/tickets" className="text-sm font-medium text-muted hover:text-ink">Cancel</Link>
+          <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:opacity-60">
             <Icon name="send" size={15} />
             {busy ? "Submitting..." : "Submit service request"}
           </button>

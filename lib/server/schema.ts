@@ -108,6 +108,24 @@ export const deviceCreateSchema = z
 
 export const deviceUpdateSchema = patchSchema(deviceCreateSchema.shape);
 
+/**
+ * Client self-service registration. Clients only know what the equipment is and
+ * where it sits, so the service desk fills in scheduling and commercial fields.
+ */
+export const clientDeviceCreateSchema = z
+  .object({
+    name: text(160),
+    manufacturer: z.string().trim().max(120).default(""),
+    model: z.string().trim().max(120).default(""),
+    serial: z.string().trim().max(120).default(""),
+    category: z.string().trim().max(80).default("Other"),
+    location: z.string().trim().max(200).default(""),
+    purchaseDate: dateString.optional(),
+    warrantyEnd: dateString.optional(),
+    notes: z.string().trim().max(2000).default("")
+  })
+  .strict();
+
 const pmBase = {
   deviceId: text(40),
   title: text(200),
@@ -359,7 +377,13 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ ...commandBase, type: z.literal("workOrder.update"), id: idSchema, patch: workOrderUpdateSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("workOrder.complete"), id: idSchema, signedBy: z.string().trim().max(120).optional() }).strict(),
   z.object({ ...commandBase, type: z.literal("workOrder.delete"), id: idSchema }).strict(),
-  z.object({ ...commandBase, type: z.literal("device.create"), payload: deviceCreateSchema }).strict(),
+  z
+    .object({
+      ...commandBase,
+      type: z.literal("device.create"),
+      payload: z.union([deviceCreateSchema, clientDeviceCreateSchema])
+    })
+    .strict(),
   z.object({ ...commandBase, type: z.literal("device.update"), id: idSchema, patch: deviceUpdateSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("pm.create"), payload: pmCreateSchema }).strict(),
   z.object({ ...commandBase, type: z.literal("pm.update"), id: idSchema, patch: pmUpdateSchema }).strict(),

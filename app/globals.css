@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --canvas: 245 247 250;
   --surface: 255 255 255;
   --raised: 248 250 252;
@@ -14,6 +15,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --canvas: 8 12 19;
   --surface: 15 21 32;
   --raised: 22 29 42;
@@ -24,6 +26,13 @@
 
 * {
   border-color: rgb(var(--line));
+}
+
+/* Native option lists otherwise paint UA white behind theme-coloured text. */
+select option,
+select optgroup {
+  background-color: rgb(var(--surface));
+  color: rgb(var(--ink));
 }
 
 html {

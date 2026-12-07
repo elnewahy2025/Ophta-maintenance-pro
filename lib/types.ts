@@ -58,6 +58,19 @@ export type Device = {
   firmware: string;
 };
 
+/** What a client supplies when registering equipment in the portal. */
+export type ClientDevicePayload = {
+  name: string;
+  manufacturer?: string;
+  model?: string;
+  serial?: string;
+  category?: string;
+  location?: string;
+  purchaseDate?: string;
+  warrantyEnd?: string;
+  notes?: string;
+};
+
 export type WOStatus = "Open" | "In Progress" | "On Hold" | "Completed" | "Cancelled";
 export type WOPriority = "Critical" | "High" | "Medium" | "Low";
 export type WOType = "Corrective" | "Preventive" | "Calibration" | "Inspection" | "Installation";

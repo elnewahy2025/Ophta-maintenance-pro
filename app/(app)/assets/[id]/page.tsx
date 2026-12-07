@@ -116,7 +116,7 @@ export default function AssetDetailPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "Next preventive maintenance", value: fmtDate(device.nextPm), hint: dueLabel(device.nextPm), tone: nextPmDays < 0 ? "text-rose-600 dark:text-rose-400" : "text-ink", icon: "calendar" as IconName },
-          { label: "Warranty", value: warrantyDays < 0 ? "Expired" : `${warrantyDays} days`, hint: fmtDate(device.warrantyEnd), tone: warrantyDays < 0 ? "text-rose-600 dark:text-rose-400" : "text-ink", icon: "shield" as IconName },
+          { label: "Warranty", value: device.warrantyEnd ? (warrantyDays < 0 ? "Expired" : `${warrantyDays} days`) : "—", hint: fmtDate(device.warrantyEnd), tone: warrantyDays < 0 ? "text-rose-600 dark:text-rose-400" : "text-ink", icon: "shield" as IconName },
           { label: "Open work orders", value: String(orders.filter(isOpen).length), hint: `${orders.length} lifetime jobs`, tone: "text-ink", icon: "wrench" as IconName },
           { label: "Maintenance cost", value: money(maintenanceCost), hint: "recorded to date", tone: "text-ink", icon: "database" as IconName }
         ].map((item) => (

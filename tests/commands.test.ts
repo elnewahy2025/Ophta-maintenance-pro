@@ -84,6 +84,125 @@ test("partial update schemas never inject create-time defaults", async () => {
   assert.deepEqual(pmUpdateSchema.parse({ active: false }), { active: false });
 });
 
+test("clients register their own devices and only change personal settings", async () => {
+  const { executeCommand } = await import("../lib/server/commands");
+  const { commandSchema } = await import("../lib/server/schema");
+  const { closeDb, getDb } = await import("../lib/server/db");
+  const { insertUser } = await import("../lib/server/users");
+
+  const db = getDb();
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT OR REPLACE INTO clients (id, name, contact_name, email, phone, address, notes, created_at, updated_at)
+     VALUES ('cl-test', 'Test Client', 'Tess Client', 'tess@example.test', '', '', '', ?, ?)`
+  ).run(now, now);
+
+  const userId = insertUser({
+    name: "Tess Client",
+    email: "tess.client@example.test",
+    role: "Client",
+    passwordHash: "not-used",
+    clientId: "cl-test"
+  });
+  const client: AuthContext = {
+    ...context("Client"),
+    user: { ...context("Client").user, id: userId, clientId: "cl-test" }
+  };
+
+  const create = commandSchema.parse({
+    type: "device.create",
+    payload: {
+      name: "Client packing conveyor",
+      manufacturer: "Interroll",
+      model: "RM-8010",
+      serial: "SN-77821",
+      category: "Conveyor",
+      location: "Packing hall, line 2",
+      warrantyEnd: "2027-06-01"
+    }
+  });
+  const created = await executeCommand(client, create);
+  assert.match(created.resultId ?? "", /^AST-\d+$/);
+
+  const row = db
+    .prepare("SELECT client_id, name, status, next_pm, vendor_id, department FROM devices WHERE id = ?")
+    .get(created.resultId) as {
+    client_id: string;
+    name: string;
+    status: string;
+    next_pm: string;
+    vendor_id: string;
+    department: string;
+  };
+  assert.equal(row.client_id, "cl-test");
+  assert.equal(row.name, "Client packing conveyor");
+  assert.equal(row.status, "Operational");
+  assert.equal(row.department, "Packing hall, line 2");
+  assert.equal(row.next_pm, "");
+  assert.ok(row.vendor_id.length > 0);
+  const vendor = db.prepare("SELECT name FROM vendors WHERE id = ?").get(row.vendor_id) as { name: string };
+  assert.equal(vendor.name, "Client supplied equipment");
+
+  // Staff cannot use the lightweight client payload.
+  await assert.rejects(
+    () =>
+      executeCommand(
+        context("Technician"),
+        commandSchema.parse({ type: "device.create", payload: { name: "Only a name" } })
+      ),
+    /check the asset details/i
+  );
+
+  // Clients still cannot edit assets or rewrite organization settings.
+  await assert.rejects(
+    () =>
+      executeCommand(
+        client,
+        commandSchema.parse({ type: "device.update", id: created.resultId, patch: { name: "Renamed" } })
+      ),
+    /client portal accounts|cannot perform/i
+  );
+  await assert.rejects(
+    () => executeCommand(client, commandSchema.parse({ type: "settings.update", patch: { simpleMode: false } })),
+    /role does not allow/i
+  );
+
+  // Personal preferences, including theme, are allowed.
+  await executeCommand(client, commandSchema.parse({ type: "settings.update", patch: { theme: "dark" } }));
+  const prefs = db.prepare("SELECT theme FROM user_preferences WHERE user_id = ?").get(userId) as { theme: string };
+  assert.equal(prefs.theme, "dark");
+
+  // A ticket that only carries the typed asset tag still links to the client's
+  // registered device, so conversion cannot fork a duplicate asset.
+  const tag = db.prepare("SELECT tag FROM devices WHERE id = ?").get(created.resultId) as { tag: string };
+  const ticket = await executeCommand(
+    client,
+    commandSchema.parse({
+      type: "ticket.create",
+      payload: {
+        title: "Conveyor slipping",
+        reportedBy: "Tess Client",
+        issue: "Belt slips under load.",
+        severity: "High",
+        assetTag: tag.tag
+      }
+    })
+  );
+  const devicesBefore = (db.prepare("SELECT COUNT(*) AS n FROM devices").get() as { n: number }).n;
+  const converted = await executeCommand(
+    context("Technician"),
+    commandSchema.parse({ type: "ticket.convert", id: ticket.resultId })
+  );
+  const order = db
+    .prepare("SELECT device_id FROM work_orders WHERE id = ?")
+    .get(converted.resultId) as { device_id: string };
+  assert.equal(order.device_id, created.resultId);
+  const devicesAfter = (db.prepare("SELECT COUNT(*) AS n FROM devices").get() as { n: number }).n;
+  assert.equal(devicesAfter, devicesBefore);
+
+  closeDb();
+});
+
 test("viewers cannot delete work orders and admins can manage users", async () => {
   const { executeCommand } = await import("../lib/server/commands");
   const { commandSchema } = await import("../lib/server/schema");

@@ -171,7 +171,7 @@ export default function AssetsPage() {
                       </td>
                       <td className="px-3 py-3">
                         <div className="text-[11.5px] text-ink">{fmtDate(device.warrantyEnd, { month: "short", year: "numeric" })}</div>
-                        <div className="text-[10px] text-muted">{daysUntil(device.warrantyEnd) < 0 ? "Expired" : `${daysUntil(device.warrantyEnd)} days left`}</div>
+                        <div className="text-[10px] text-muted">{device.warrantyEnd ? (daysUntil(device.warrantyEnd) < 0 ? "Expired" : `${daysUntil(device.warrantyEnd)} days left`) : "Not recorded"}</div>
                       </td>
                       <td className="px-5 py-3 text-right text-[11.5px] font-medium tabular text-ink">{money(device.purchaseValue)}</td>
                     </tr>

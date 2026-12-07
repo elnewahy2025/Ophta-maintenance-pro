@@ -12,6 +12,7 @@ import React, {
 import type {
   AppState,
   Calibration,
+  ClientDevicePayload,
   ComplianceDoc,
   Contract,
   Device,
@@ -50,7 +51,7 @@ type StoreValue = {
   updateWorkOrder: (id: string, patch: Partial<WorkOrder>) => Promise<string>;
   completeWorkOrder: (id: string, signedBy?: string) => Promise<string>;
   deleteWorkOrder: (id: string) => Promise<string>;
-  addDevice: (device: Omit<Device, "id" | "tag">) => Promise<string>;
+  addDevice: (device: Omit<Device, "id" | "tag"> | ClientDevicePayload) => Promise<string>;
   updateDevice: (id: string, patch: Partial<Device>) => Promise<string>;
   addPM: (pm: Omit<PMSchedule, "id">) => Promise<string>;
   completePM: (id: string) => Promise<string>;
@@ -276,7 +277,7 @@ export function StoreProvider({
   );
 
   const addDevice = useCallback(
-    (device: Omit<Device, "id" | "tag">) =>
+    (device: Omit<Device, "id" | "tag"> | ClientDevicePayload) =>
       run({ type: "device.create", payload: device }).then((id) => {
         if (id) notify(`Asset ${id} added`, "success");
         return id;

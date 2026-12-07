@@ -35,7 +35,7 @@ import {
   requireTicket,
   ticketClientId
 } from "./tickets";
-import type { Command } from "./schema";
+import { clientDeviceCreateSchema, deviceCreateSchema, type Command } from "./schema";
 
 const TECH: Role[] = ["Admin", "Manager", "Technician"];
 const MANAGER: Role[] = ["Admin", "Manager"];
@@ -164,6 +164,27 @@ function ensureDefaultVendor(): string {
   return vendor.id;
 }
 
+function ensureClientVendor(): string {
+  const name = "Client supplied equipment";
+  const existing = getDb().prepare("SELECT id FROM vendors WHERE name = ? LIMIT 1").get(name) as
+    | { id: string }
+    | undefined;
+  if (existing) return existing.id;
+  const vendor: Vendor = {
+    id: uniqueVendorId(),
+    name,
+    type: "Service Provider",
+    contact: "Registered through the client portal",
+    email: "",
+    phone: "",
+    rating: 0,
+    responseHours: 0,
+    city: ""
+  };
+  insertEntity(entityConfigs.vendors, vendor);
+  return vendor.id;
+}
+
 function ensureTeamMemberForUser(context: AuthContext, now: string): string {
   if (context.user.teamMemberId && findEntity(entityConfigs.team, context.user.teamMemberId)) {
     return context.user.teamMemberId;
@@ -196,6 +217,24 @@ function ensureTeamMemberForUser(context: AuthContext, now: string): string {
 
 function ensureDeviceForTicket(ticket: Ticket): Device {
   if (ticket.deviceId) return requireDevice(ticket.deviceId);
+
+  // Clients often type the asset tag or serial into the free-text field. Match
+  // their own equipment first so conversion never forks a duplicate asset.
+  const needle = ticket.assetTag.trim();
+  if (needle) {
+    const select = `SELECT id FROM devices
+       WHERE (tag = ? COLLATE NOCASE OR serial = ? COLLATE NOCASE)
+         AND (? IS NULL OR client_id = ?)
+       ORDER BY CASE WHEN client_id = ? THEN 0 ELSE 1 END
+       LIMIT 1`;
+    const row = getDb()
+      .prepare(select)
+      .get(needle, needle, ticket.clientId ?? null, ticket.clientId ?? null, ticket.clientId ?? null) as
+      | { id: string }
+      | undefined;
+    if (row) return requireDevice(row.id);
+  }
+
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const nextYear = new Date(now);
@@ -355,13 +394,68 @@ export async function executeCommand(
     }
 
     case "device.create": {
-      requireNotClient(context);
+      if (context.user.role === "Client") {
+        const clientId = context.user.clientId;
+        if (!clientId || !findEntity(entityConfigs.clients, clientId)) {
+          throw new AppError(403, "no_client", "This account is not linked to a client company.");
+        }
+        const parsed = clientDeviceCreateSchema.safeParse(command.payload);
+        if (!parsed.success) {
+          throw new AppError(400, "invalid_device", "Check the equipment details and try again.", parsed.error.flatten());
+        }
+        const payload = parsed.data;
+        const now = new Date().toISOString();
+        let id = "";
+        let tag = "";
+        writeTransaction(() => {
+          id = nextSequenceId("AST-", "devices", 1018);
+          const number = id.split("-")[1];
+          const prefix = payload.category.split(" ")[0].slice(0, 3).toUpperCase() || "DEV";
+          tag = `${prefix}-${number}`;
+          insertEntity(
+            entityConfigs.devices,
+            {
+              id,
+              tag,
+              name: payload.name,
+              manufacturer: payload.manufacturer,
+              model: payload.model,
+              serial: payload.serial,
+              category: payload.category,
+              siteId: ensureDefaultSite(),
+              department: payload.location,
+              status: "Operational",
+              criticality: "Medium",
+              purchaseDate: payload.purchaseDate ?? "",
+              warrantyEnd: payload.warrantyEnd ?? "",
+              amcEnd: "",
+              lastPm: null,
+              nextPm: "",
+              usageHours: 0,
+              purchaseValue: 0,
+              vendorId: ensureClientVendor(),
+              clientId,
+              notes: payload.notes,
+              firmware: "n/a"
+            } as Device,
+            now
+          );
+          audit(context, meta, "Registered asset", id, payload.name, "create");
+        });
+        return { resultId: id };
+      }
+
       requireRole(context, TECH);
-      const site = findEntity(entityConfigs.sites, command.payload.siteId);
+      const parsed = deviceCreateSchema.safeParse(command.payload);
+      if (!parsed.success) {
+        throw new AppError(400, "invalid_device", "Check the asset details and try again.", parsed.error.flatten());
+      }
+      const payload = parsed.data;
+      const site = findEntity(entityConfigs.sites, payload.siteId);
       if (!site) throw new AppError(400, "invalid_site", "The selected site does not exist.");
-      const vendor = findEntity(entityConfigs.vendors, command.payload.vendorId);
+      const vendor = findEntity(entityConfigs.vendors, payload.vendorId);
       if (!vendor) throw new AppError(400, "invalid_vendor", "The selected vendor does not exist.");
-      if (command.payload.contractId && !findEntity(entityConfigs.contracts, command.payload.contractId)) {
+      if (payload.contractId && !findEntity(entityConfigs.contracts, payload.contractId)) {
         throw new AppError(400, "invalid_contract", "The selected contract does not exist.");
       }
       const now = new Date().toISOString();
@@ -370,21 +464,21 @@ export async function executeCommand(
       writeTransaction(() => {
         id = nextSequenceId("AST-", "devices", 1018);
         const number = id.split("-")[1];
-        const prefix = command.payload.category.split(" ")[0].slice(0, 3).toUpperCase() || "DEV";
+        const prefix = payload.category.split(" ")[0].slice(0, 3).toUpperCase() || "DEV";
         tag = `${prefix}-${number}`;
         insertEntity(
           entityConfigs.devices,
           {
-            ...command.payload,
+            ...payload,
             id,
             tag,
-            clientId: (command.payload.clientId != null ? command.payload.clientId : undefined) as string | undefined,
-            lastPm: command.payload.lastPm ?? null,
-            contractId: command.payload.contractId ?? undefined
+            clientId: (payload.clientId != null ? payload.clientId : undefined) as string | undefined,
+            lastPm: payload.lastPm ?? null,
+            contractId: payload.contractId ?? undefined
           } as Device,
           now
         );
-        audit(context, meta, "Added asset", id, `${command.payload.manufacturer} ${command.payload.model}`, "create");
+        audit(context, meta, "Added asset", id, `${payload.manufacturer} ${payload.model}`, "create");
       });
       return { resultId: id };
     }
@@ -1016,7 +1110,9 @@ export async function executeCommand(
     }
 
     case "settings.update": {
-      requireNotClient(context);
+      // Personal preferences (theme, density, site scope) belong to each user,
+      // so clients may change their own view. Organization keys stay behind
+      // the manager check below.
       const personal = {
         theme: command.patch.theme,
         compact: command.patch.compact,
