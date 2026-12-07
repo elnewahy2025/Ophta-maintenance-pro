@@ -14,7 +14,9 @@ export async function POST(request: NextRequest) {
     const body = await readJson(request);
     const parsed = commandSchema.safeParse(body);
     if (!parsed.success) {
-      throw new AppError(400, "invalid_command", "The requested change is not valid.", parsed.error.flatten());
+      const first = parsed.error.issues[0]?.message;
+      const detail = first && first !== "Invalid input" ? ` ${first}.` : "";
+      throw new AppError(400, "invalid_command", `The requested change is not valid.${detail}`, parsed.error.flatten());
     }
     const result = await executeCommand(session, parsed.data, {
       ip: requestIp(request),

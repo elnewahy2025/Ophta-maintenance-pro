@@ -235,7 +235,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-[#07101D]/60 p-4 pt-[12vh] backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#07101D]/60 p-3 backdrop-blur-[2px] sm:p-6 lg:left-[var(--modal-inset,0px)]" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label="Command palette" className="w-full max-w-xl animate-scale-in overflow-hidden rounded-2xl border border-line bg-surface shadow-pop">
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Icon name="search" size={18} className="text-muted" />
@@ -408,7 +408,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen">
+    <div id="app-root" className="min-h-screen [--modal-inset:0px] lg:[--modal-inset:248px]">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] lg:block">
         <SidebarContent pathname={pathname} />
       </aside>

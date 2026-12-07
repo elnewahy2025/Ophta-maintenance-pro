@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import type { Role } from "@/lib/types";
 import { fmtDateTime } from "@/lib/utils";
+import { PASSWORD_HINT, passwordProblem } from "@/lib/password-policy";
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select } from "./ui";
 import { Icon } from "./icons";
 
@@ -18,10 +19,25 @@ function NewUserModal({ open, onClose }: { open: boolean; onClose: () => void })
   const [teamMemberId, setTeamMemberId] = useState("");
   const [clientId, setClientId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
+    if (!name.trim()) {
+      setError("Enter the full name.");
+      return;
+    }
+    if (!email.trim()) {
+      setError("Enter the work email.");
+      return;
+    }
+    const policy = passwordProblem(password);
+    if (policy) {
+      setError(policy);
+      return;
+    }
+    setError(null);
     setBusy(true);
     const id = await createUser({
       name: name.trim(),
@@ -32,7 +48,10 @@ function NewUserModal({ open, onClose }: { open: boolean; onClose: () => void })
       clientId: role === "Client" ? clientId || null : null
     });
     setBusy(false);
-    if (!id) return;
+    if (!id) {
+      setError("The account could not be created. Check the name, email, role and password.");
+      return;
+    }
     setName("");
     setEmail("");
     setPassword("");
@@ -83,9 +102,10 @@ function NewUserModal({ open, onClose }: { open: boolean; onClose: () => void })
             {state.team.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
           </Select>
         </Field>
-        <Field label="Initial password" hint="At least 12 characters, including a letter and a number." required className="sm:col-span-2">
+        <Field label="Initial password" hint={PASSWORD_HINT} required className="sm:col-span-2">
           <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={12} required />
         </Field>
+        {error && <p className="text-[11.5px] font-medium text-danger sm:col-span-2">{error}</p>}
       </form>
     </Modal>
   );
@@ -101,6 +121,11 @@ export function PasswordModal({ userId, name, onClose }: { userId: string; name:
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
+    const policy = passwordProblem(password);
+    if (policy) {
+      setError(policy);
+      return;
+    }
     if (password !== confirm) {
       setError("The two passwords do not match.");
       return;
@@ -109,6 +134,7 @@ export function PasswordModal({ userId, name, onClose }: { userId: string; name:
     setBusy(true);
     const id = await setUserPassword(userId, password);
     setBusy(false);
+    if (!id) setError("The password could not be changed. Try again.");
     if (id) onClose();
   };
 
@@ -126,13 +152,13 @@ export function PasswordModal({ userId, name, onClose }: { userId: string; name:
       }
     >
       <form onSubmit={submit} className="space-y-4">
-        <Field label="New password" hint="At least 12 characters, including a letter and a number." required>
+        <Field label="New password" hint={PASSWORD_HINT} required>
           <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={12} required />
         </Field>
         <Field label="Confirm new password" required>
           <Input type="password" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" minLength={12} required />
         </Field>
-        {error && <p className="text-[11.5px] font-medium text-rose-600 dark:text-rose-400">{error}</p>}
+        {error && <p className="text-[11.5px] font-medium text-danger">{error}</p>}
       </form>
     </Modal>
   );

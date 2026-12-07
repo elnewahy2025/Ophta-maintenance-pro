@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import type { Client, Role, Settings } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { PASSWORD_HINT, passwordProblem } from "@/lib/password-policy";
 import { Avatar, Badge, Button, Card, CardHeader, Field, Input, Modal, PageHeader, Progress, Select } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { PasswordModal, UserAdmin } from "@/components/user-admin";
@@ -70,6 +71,19 @@ function ClientLoginModal({ client, onClose }: { client: Client; onClose: () => 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
+    if (!name.trim()) {
+      setError("Enter the full name.");
+      return;
+    }
+    if (!email.trim()) {
+      setError("Enter the work email.");
+      return;
+    }
+    const policy = passwordProblem(password);
+    if (policy) {
+      setError(policy);
+      return;
+    }
     if (password !== confirm) {
       setError("The two passwords do not match.");
       return;
@@ -85,6 +99,7 @@ function ClientLoginModal({ client, onClose }: { client: Client; onClose: () => 
       teamMemberId: null
     });
     setBusy(false);
+    if (!id) setError("The account could not be created. Check the name, email and password.");
     if (id) onClose();
   };
 
@@ -110,7 +125,7 @@ function ClientLoginModal({ client, onClose }: { client: Client; onClose: () => 
         <Field label="Work email" required>
           <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="jane@acme.com" required />
         </Field>
-        <Field label="Password" hint="At least 12 characters, including a letter and a number." required>
+        <Field label="Password" hint={PASSWORD_HINT} required>
           <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" minLength={12} required />
         </Field>
         <Field label="Confirm password" required>
