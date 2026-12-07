@@ -139,6 +139,22 @@ export default function SettingsPage() {
         actions={<><Button icon="download" onClick={exportBackup} disabled={!canAdmin}>Export backup</Button><Badge tone="good" dot>Changes save automatically</Badge></>}
       />
 
+      {canManage && (
+        <div className={cn("mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3", settings.simpleMode ? "border-brand/30 bg-brand-50/70 dark:border-brand-500/30 dark:bg-brand-500/10" : "border-line bg-surface")}>
+          <div className="min-w-0">
+            <div className="text-[12px] font-semibold text-ink">Workspace mode: {settings.simpleMode ? "Simple" : "Full"}</div>
+            <div className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
+              {settings.simpleMode
+                ? "Preventive maintenance, fault reports, calibration, inventory, vendors, compliance, audit and reports are hidden from the menu — nothing is deleted."
+                : "Every module is visible in the navigation."}
+            </div>
+          </div>
+          <Button variant={settings.simpleMode ? "primary" : "secondary"} onClick={() => set("simpleMode", !settings.simpleMode)}>
+            {settings.simpleMode ? "Show all features" : "Use simple mode"}
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[220px_1fr]">
         <div className="space-y-4">
           <Card className="p-2">
