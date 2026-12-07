@@ -140,9 +140,12 @@ export default function SettingsPage() {
       />
 
       {canManage && (
-        <div className={cn("mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3", settings.simpleMode ? "border-brand/30 bg-brand-50/70 dark:border-brand-500/30 dark:bg-brand-500/10" : "border-line bg-surface")}>
+        <div className={cn("mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3", settings.simpleMode ? "border-brand/30 bg-brand-50/70 dark:border-brand-500/30 dark:bg-brand-500/10" : "border-good/40 bg-good/15 dark:border-good/40 dark:bg-good/15")}>
           <div className="min-w-0">
-            <div className="text-[12px] font-semibold text-ink">Workspace mode: {settings.simpleMode ? "Simple" : "Full"}</div>
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+              <span className={cn("h-2 w-2 rounded-full", settings.simpleMode ? "bg-brand" : "bg-good")} />
+              Workspace mode: <span className={settings.simpleMode ? "text-brand" : "text-good"}>{settings.simpleMode ? "Simple" : "Full"}</span>
+            </div>
             <div className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
               {settings.simpleMode
                 ? "Preventive maintenance, fault reports, calibration, inventory, vendors, compliance, audit and reports are hidden from the menu — nothing is deleted."
