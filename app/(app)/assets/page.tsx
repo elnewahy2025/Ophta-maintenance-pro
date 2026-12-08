@@ -12,13 +12,15 @@ import { DeviceModal } from "@/components/device-modal";
 import { QrCode } from "@/components/qr";
 
 const categoryIcon = (category: string): IconName => {
-  if (category.includes("Compressor") || category.includes("Pump")) return "activity";
-  if (category.includes("HVAC")) return "wifi";
-  if (category.includes("Electrical")) return "zap";
-  if (category.includes("Conveyor")) return "target";
-  if (category.includes("Robotics")) return "gitBranch";
-  if (category.includes("Instrumentation")) return "scan";
-  if (category.includes("Boiler")) return "circleDot";
+  const value = category.toLowerCase();
+  if (/oct|fundus|retina|angiograph|image|camera/.test(value)) return "eye";
+  if (/slit|biomicroscope|topograph|pachymet|specular|cornea|anterior/.test(value)) return "scan";
+  if (/laser|phaco|vitrectom|surgical|cross-link|cryo/.test(value)) return "zap";
+  if (/field|perimeter|tonomet|glaucoma/.test(value)) return "gauge";
+  if (/ultrasound|a-scan|b-scan|biomet|electroretin|erg|vep/.test(value)) return "activity";
+  if (/refract|keratometer|phoropter|lensmeter|retinoscope|acuity|projector|pupillometer/.test(value)) return "eye";
+  if (/microscope|autoclave|steriliz|instrument|chair|stand/.test(value)) return "tool";
+  if (/low vision|synoptophore|orthoptic/.test(value)) return "book";
   return "monitor";
 };
 

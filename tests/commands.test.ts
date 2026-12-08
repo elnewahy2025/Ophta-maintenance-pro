@@ -112,12 +112,12 @@ test("clients register their own devices and only change personal settings", asy
   const create = commandSchema.parse({
     type: "device.create",
     payload: {
-      name: "Client packing conveyor",
-      manufacturer: "Interroll",
-      model: "RM-8010",
+      name: "Client slit lamp",
+      manufacturer: "Topcon",
+      model: "SL-D701",
       serial: "SN-77821",
-      category: "Conveyor",
-      location: "Packing hall, line 2",
+      category: "Slit Lamp Biomicroscope",
+      location: "Clinic room 2",
       warrantyEnd: "2027-06-01"
     }
   });
@@ -135,9 +135,9 @@ test("clients register their own devices and only change personal settings", asy
     department: string;
   };
   assert.equal(row.client_id, "cl-test");
-  assert.equal(row.name, "Client packing conveyor");
+  assert.equal(row.name, "Client slit lamp");
   assert.equal(row.status, "Operational");
-  assert.equal(row.department, "Packing hall, line 2");
+  assert.equal(row.department, "Clinic room 2");
   assert.equal(row.next_pm, "");
   assert.ok(row.vendor_id.length > 0);
   const vendor = db.prepare("SELECT name FROM vendors WHERE id = ?").get(row.vendor_id) as { name: string };
@@ -199,6 +199,53 @@ test("clients register their own devices and only change personal settings", asy
   assert.equal(order.device_id, created.resultId);
   const devicesAfter = (db.prepare("SELECT COUNT(*) AS n FROM devices").get() as { n: number }).n;
   assert.equal(devicesAfter, devicesBefore);
+
+  closeDb();
+});
+
+test("admins, managers and technicians can register ophthalmic assets", async () => {
+  const { executeCommand } = await import("../lib/server/commands");
+  const { commandSchema } = await import("../lib/server/schema");
+  const { closeDb, getDb } = await import("../lib/server/db");
+
+  const db = getDb();
+  const site = db.prepare("SELECT id FROM sites LIMIT 1").get() as { id: string };
+  const vendor = db.prepare("SELECT id FROM vendors LIMIT 1").get() as { id: string };
+
+  const assetPayload = (role: string) => ({
+    name: `${role} slit lamp`,
+    manufacturer: "Topcon",
+    model: "SL-D701",
+    serial: `SN-${role}-1`,
+    category: "Slit Lamp Biomicroscope",
+    siteId: site.id,
+    department: "Clinic 1",
+    status: "Operational" as const,
+    criticality: "High" as const,
+    purchaseDate: "2026-01-01",
+    warrantyEnd: "2029-01-01",
+    amcEnd: "2028-01-01",
+    lastPm: null,
+    nextPm: "2026-06-01",
+    usageHours: 0,
+    purchaseValue: 18000,
+    vendorId: vendor.id
+  });
+
+  for (const role of ["Admin", "Manager", "Technician"] as const) {
+    const created = await executeCommand(
+      context(role),
+      commandSchema.parse({ type: "device.create", payload: assetPayload(role) })
+    );
+    assert.match(created.resultId ?? "", /^AST-\d+$/);
+    const row = db.prepare("SELECT category FROM devices WHERE id = ?").get(created.resultId) as { category: string };
+    assert.equal(row.category, "Slit Lamp Biomicroscope");
+  }
+
+  await assert.rejects(
+    () => executeCommand(context("Viewer"), commandSchema.parse({ type: "device.create", payload: assetPayload("Viewer") })),
+    /role does not allow/i
+  );
 
   closeDb();
 });

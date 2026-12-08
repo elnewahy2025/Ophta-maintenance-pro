@@ -4,15 +4,17 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { Button, Card, CardHeader, Badge, Field, Input, Modal, Select, Textarea } from "@/components/ui";
 import { fmtDate, downloadPdf } from "@/lib/utils";
-
-const CATEGORIES = [
-  "Rotating Equipment", "Pump / Compressor", "Electrical", "HVAC", "Instrumentation",
-  "Laser", "Ultrasound", "Imaging", "Conveyor", "Tooling", "Other"
-];
+import {
+  DEFAULT_DEVICE_CATEGORY,
+  DEVICE_CATEGORY_GROUPS,
+  DEVICE_CATEGORY_MAX_LENGTH,
+  OTHER_DEVICE_CATEGORY
+} from "@/lib/device-categories";
 
 const emptyForm = {
   name: "",
-  category: CATEGORIES[0],
+  category: DEFAULT_DEVICE_CATEGORY,
+  customCategory: "",
   manufacturer: "",
   model: "",
   serial: "",
@@ -40,11 +42,13 @@ export default function PortalDevices() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!form.name.trim()) return notify("Give the equipment a name", "warning");
+    const resolvedCategory = (form.category === OTHER_DEVICE_CATEGORY ? form.customCategory.trim() : form.category).slice(0, DEVICE_CATEGORY_MAX_LENGTH);
+    if (!resolvedCategory) return notify("Enter the device category name", "warning");
     setBusy(true);
     try {
       const id = await addDevice({
         name: form.name.trim(),
-        category: form.category,
+        category: resolvedCategory,
         manufacturer: form.manufacturer.trim(),
         model: form.model.trim(),
         serial: form.serial.trim(),
@@ -118,22 +122,31 @@ export default function PortalDevices() {
       >
         <form onSubmit={submit} className="space-y-4">
           <Field label="Equipment name" required>
-            <Input value={form.name} onChange={(event) => update("name", event.target.value)} placeholder="e.g. Packing line conveyor" required />
+            <Input value={form.name} onChange={(event) => update("name", event.target.value)} placeholder="e.g. Topcon slit lamp" required />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Category">
               <Select value={form.category} onChange={(event) => update("category", event.target.value)}>
-                {CATEGORIES.map((item) => <option key={item}>{item}</option>)}
+                {DEVICE_CATEGORY_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.options.map((item) => <option key={item}>{item}</option>)}
+                  </optgroup>
+                ))}
               </Select>
             </Field>
+            {form.category === OTHER_DEVICE_CATEGORY && (
+              <Field label="Category name" required>
+                <Input value={form.customCategory} onChange={(event) => update("customCategory", event.target.value)} maxLength={DEVICE_CATEGORY_MAX_LENGTH} placeholder="e.g. Portable fundus camera" required />
+              </Field>
+            )}
             <Field label="Location">
-              <Input value={form.location} onChange={(event) => update("location", event.target.value)} placeholder="Building, line or room" />
+              <Input value={form.location} onChange={(event) => update("location", event.target.value)} placeholder="Clinic, theatre or room" />
             </Field>
             <Field label="Manufacturer">
-              <Input value={form.manufacturer} onChange={(event) => update("manufacturer", event.target.value)} placeholder="e.g. Siemens" />
+              <Input value={form.manufacturer} onChange={(event) => update("manufacturer", event.target.value)} placeholder="e.g. Topcon" />
             </Field>
             <Field label="Model">
-              <Input value={form.model} onChange={(event) => update("model", event.target.value)} placeholder="e.g. S7-1500" />
+              <Input value={form.model} onChange={(event) => update("model", event.target.value)} placeholder="e.g. SL-D701" />
             </Field>
             <Field label="Serial number">
               <Input value={form.serial} onChange={(event) => update("serial", event.target.value)} placeholder="Nameplate serial" />
