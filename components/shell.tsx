@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
@@ -140,6 +140,16 @@ function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate
     }
   ];
 
+  const navId = useId();
+  const activeGroup = groups.find((group) => group.items.some((item) => isActive(item.href, item.exact)))?.label ?? groups[0].label;
+  const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
+
+  // Navigating to a page inside another category reveals that category while
+  // keeping the rest collapsed, so the rail stays short.
+  useEffect(() => {
+    setOpenGroup(activeGroup);
+  }, [activeGroup, pathname]);
+
   return (
     <div className="flex h-full flex-col bg-[#08111F]">
       <div className="flex h-[68px] items-center gap-2.5 px-5">
@@ -161,17 +171,49 @@ function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate
         <div className="mt-1 pl-4 text-[10px] text-[#74849C]">{state.sites.length} sites · {state.devices.length} commissioned devices</div>
       </div>
 
-      <nav className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 pb-4">
-        {groups.map((group) => (
-          <div key={group.label}>
-            <div className="mb-1.5 px-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#5D6D84]">{group.label}</div>
-            <div className="space-y-0.5">
-              {group.items.map((item) => (
-                <NavLink key={item.href} item={item} active={isActive(item.href, item.exact)} onNavigate={onNavigate} />
-              ))}
+      <nav className="no-scrollbar flex-1 space-y-3 overflow-y-auto px-3 pb-4">
+        {groups.map((group) => {
+          const expanded = openGroup === group.label;
+          const panelId = `${navId}-${group.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+          const alertCount = group.items.reduce((total, item) => total + (item.badge ?? 0), 0);
+          return (
+            <div key={group.label}>
+              <button
+                type="button"
+                onClick={() => setOpenGroup(expanded ? null : group.label)}
+                aria-expanded={expanded}
+                aria-controls={panelId}
+                className={cn(
+                  "flex w-full items-center gap-1.5 rounded-md px-3 py-1.5 text-left text-[9.5px] font-bold uppercase tracking-[0.16em] transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#3ED6D6]/50",
+                  expanded ? "text-[#8B9AB1]" : "text-[#5D6D84] hover:bg-white/[0.04] hover:text-[#A9B7CB]"
+                )}
+              >
+                <span className="flex-1 truncate">{group.label}</span>
+                {!expanded && alertCount > 0 && (
+                  <span
+                    aria-label={`${alertCount} open items`}
+                    className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[9.5px] font-bold leading-none tabular-nums text-[#9DAABF]"
+                    title={`${alertCount} open items`}
+                  >
+                    {alertCount}
+                  </span>
+                )}
+                <Icon
+                  name="chevronDown"
+                  size={12}
+                  className={cn("shrink-0 text-[#66758D] transition-transform duration-200", expanded ? "rotate-0" : "-rotate-90")}
+                />
+              </button>
+              {expanded && (
+                <div id={panelId} className="mt-1 space-y-0.5">
+                  {group.items.map((item) => (
+                    <NavLink key={item.href} item={item} active={isActive(item.href, item.exact)} onNavigate={onNavigate} />
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
 
       <div className="border-t border-white/[0.07] p-3">
