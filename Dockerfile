@@ -37,7 +37,6 @@ RUN groupadd --system irisops \
 
 COPY --from=builder --chown=irisops:irisops /app/.next/standalone ./
 COPY --from=builder --chown=irisops:irisops /app/.next/static ./.next/static
-COPY --from=builder --chown=irisops:irisops /app/public ./public
 COPY --from=builder --chown=irisops:irisops /app/db ./db
 COPY --from=builder --chown=irisops:irisops /app/data/demo.db ./demo-seed.db
 
