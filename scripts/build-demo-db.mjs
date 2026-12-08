@@ -2,11 +2,12 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-// Vercel functions only get a writable /tmp directory, so the demo workspace is
-// generated at build time and copied into place on first use. This keeps the
-// public demo deployable without a database server; real deployments should use
-// the Docker image with a persistent volume instead.
-const dataDir = path.join(process.cwd(), "data", "vercel-demo");
+// Hosted demos (Vercel functions, Render free services) start with a writable
+// but disposable filesystem. The seeded workspace is therefore generated at
+// build time and copied into the runtime data directory on first use, so a
+// restart comes back with a ready demo instead of an empty setup screen.
+// Real deployments should use a persistent volume instead of the demo seed.
+const dataDir = path.join(process.cwd(), "data", "demo-build");
 const demoDb = path.join(process.cwd(), "data", "demo.db");
 const demoPassword = process.env.IRISOPS_DEMO_PASSWORD || "Optra-Demo-2026x";
 
