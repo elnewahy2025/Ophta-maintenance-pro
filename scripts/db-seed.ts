@@ -22,7 +22,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
   { name: "Layla Haddad", email: "manager@optra.local", role: "Manager", teamMemberId: "TM-01" },
   { name: "Omar Farouk", email: "tech@optra.local", role: "Technician", teamMemberId: "TM-02" },
   { name: "Operations Viewer", email: "viewer@optra.local", role: "Viewer", teamMemberId: null },
-  { name: "Acme Portal User", email: "client@optra.local", role: "Client", teamMemberId: null, clientId: "cl-acme" }
+  { name: "ClearView Portal User", email: "client@optra.local", role: "Client", teamMemberId: null, clientId: "cl-acme" }
 ];
 
 function argValue(name: string, fallback: string): string {

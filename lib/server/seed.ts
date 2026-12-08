@@ -18,8 +18,7 @@ const DELETE_ORDER = [
   "parts",
   "vendors",
   "sites",
-  "team_members",
-  "clients"
+  "team_members"
 ];
 
 function emptyState(): AppState {
@@ -44,9 +43,19 @@ export function seedOperationalData(options: { reset?: boolean; includeAudit?: b
     for (const table of DELETE_ORDER) {
       db.prepare(`DELETE FROM ${table}`).run();
     }
+    // Keep client companies that a portal user still signs in with, and any
+    // real client that is not part of the sample dataset.
+    const linkedClientIds = new Set(clientLinks.map((link) => link.client_id));
+    const removable = state.clients.map((client) => client.id).filter((id) => !linkedClientIds.has(id));
+    if (removable.length > 0) {
+      db.prepare(`DELETE FROM clients WHERE id IN (${removable.map(() => "?").join(", ")})`).run(...removable);
+    }
   }
 
-  insertMany(entityConfigs.clients, state.clients);
+  const existingClientIds = new Set(
+    (db.prepare("SELECT id FROM clients").all() as { id: string }[]).map((row) => row.id)
+  );
+  insertMany(entityConfigs.clients, state.clients.filter((client) => !existingClientIds.has(client.id)));
   insertMany(entityConfigs.sites, state.sites);
   insertMany(entityConfigs.vendors, state.vendors);
   insertMany(entityConfigs.contracts, state.contracts);
