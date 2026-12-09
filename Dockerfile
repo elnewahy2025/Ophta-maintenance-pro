@@ -23,7 +23,7 @@ FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3100 \
+    PORT=3000 \
     HOSTNAME=0.0.0.0 \
     IRISOPS_DATA_DIR=/app/data
 
@@ -38,9 +38,9 @@ COPY --from=builder --chown=irisops:irisops /app/db ./db
 COPY --from=builder --chown=irisops:irisops /app/data/demo.db ./demo-seed.db
 
 USER irisops
-EXPOSE 3100
+EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3100)+'/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "server.js"]
