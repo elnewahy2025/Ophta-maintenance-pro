@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-bookworm-slim AS deps
+FROM node:22-bookworm-slim AS builder
 WORKDIR /app
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
@@ -11,9 +11,6 @@ RUN npm install -g pnpm@11.22.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY scripts/ensure-pnpm.mjs ./scripts/
 RUN pnpm install --frozen-lockfile --store-dir /pnpm-store
-
-FROM deps AS builder
-WORKDIR /app
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1 \
     IRISOPS_STANDALONE=1
